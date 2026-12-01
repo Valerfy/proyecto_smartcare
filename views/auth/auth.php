@@ -5,6 +5,7 @@ $errores = $errores ?? [];
 $error   = $error   ?? '';
 $esReg   = ($modo === 'register');
 $registroOk = (($_GET['registro'] ?? '') === 'ok');
+$claveOk    = (($_GET['clave'] ?? '') === 'ok');
 
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 
@@ -53,6 +54,9 @@ $campo = function (string $form, string $name, string $label, string $icon, arra
         <?php if ($registroOk): ?>
             <div class="alert ok"><i class="bi bi-check-circle-fill"></i><span>Registro exitoso. Ya puedes iniciar sesión.</span></div>
         <?php endif; ?>
+        <?php if ($claveOk): ?>
+            <div class="alert ok"><i class="bi bi-check-circle-fill"></i><span>Contraseña actualizada. Ya puedes iniciar sesión con la nueva.</span></div>
+        <?php endif; ?>
         <?php if (!$esReg && $error): ?>
             <div class="alert err"><i class="bi bi-exclamation-triangle-fill"></i><span><?= $e($error) ?></span></div>
         <?php endif; ?>
@@ -62,6 +66,7 @@ $campo = function (string $form, string $name, string $label, string $icon, arra
             $campo('login', 'correo', 'Correo electrónico', 'bi-envelope', ['type' => 'email', 'attrs' => 'placeholder="tucorreo@ejemplo.com" autocomplete="username" maxlength="120"']);
             $campo('login', 'clave', 'Contraseña', 'bi-lock', ['type' => 'password', 'attrs' => 'placeholder="Tu contraseña" autocomplete="current-password"']);
             ?>
+            <div class="forgot"><a class="link" href="index.php?controller=auth&action=recuperar">¿Olvidaste tu contraseña?</a></div>
             <button type="submit" class="btn-main">Iniciar sesión</button>
             <p class="alt">¿No tienes cuenta? <a href="index.php?controller=auth&action=register" data-switch="register">Regístrate</a></p>
         </form>
@@ -84,7 +89,8 @@ $campo = function (string $form, string $name, string $label, string $icon, arra
             <div class="grid2">
                 <?php
                 $campo('register', 'nombre', 'Nombre', 'bi-person', ['attrs' => 'placeholder="Ada" maxlength="40" autocomplete="given-name"']);
-                $campo('register', 'apellido', 'Apellido', 'bi-person', ['attrs' => 'placeholder="Lovelace" maxlength="40" autocomplete="family-name"']);
+                $campo('register', 'ap_paterno', 'Apellido paterno', 'bi-person', ['attrs' => 'placeholder="Lovelace" maxlength="40" autocomplete="family-name"']);
+                $campo('register', 'ap_materno', 'Apellido materno', 'bi-person', ['required' => false, 'attrs' => 'placeholder="Byron" maxlength="40"', 'hint' => 'Opcional']);
                 $campo('register', 'ci', 'CI', 'bi-card-text', ['attrs' => 'placeholder="1234567" maxlength="13" inputmode="text"', 'hint' => 'Ej: 1234567 o 1234567-1A']);
                 $campo('register', 'telefono', 'Celular', 'bi-telephone', ['type' => 'tel', 'attrs' => 'placeholder="71234567" maxlength="8" inputmode="numeric" autocomplete="tel-national"', 'hint' => '8 dígitos, empieza con 6 o 7']);
                 $campo('register', 'fecha_nac', 'Fecha de nacimiento', 'bi-calendar-event', ['type' => 'date', 'attrs' => 'min="' . date('Y-m-d', strtotime('-110 years')) . '" max="' . date('Y-m-d', strtotime('-18 years')) . '" autocomplete="bday"', 'hint' => 'Debes ser mayor de 18 años']);
@@ -92,7 +98,7 @@ $campo = function (string $form, string $name, string $label, string $icon, arra
                 ?>
             </div>
             <?php
-            $campo('register', 'direccion', 'Dirección', 'bi-geo-alt', ['attrs' => 'placeholder="Calle Murillo 123, La Paz" maxlength="150" autocomplete="street-address"']);
+            $campo('register', 'direccion', 'Dirección', 'bi-geo-alt', ['attrs' => 'placeholder="Calle Murillo 123, La Paz" maxlength="150" autocomplete="street-address"', 'hint' => 'Mínimo 10 caracteres. Ej: Calle Murillo 123, Zona Central']);
             $campo('register', 'correo', 'Correo electrónico', 'bi-envelope', ['type' => 'email', 'attrs' => 'placeholder="tucorreo@ejemplo.com" maxlength="120" autocomplete="email"']);
             $campo('register', 'matricula', 'Número de matrícula', 'bi-card-list', ['attrs' => 'placeholder="Número de matrícula" maxlength="20"', 'hint' => '3 a 20 letras, números o guiones']);
             $campo('register', 'clave', 'Contraseña', 'bi-lock', ['type' => 'password', 'meter' => true, 'attrs' => 'placeholder="Mínimo 8 caracteres" maxlength="72" autocomplete="new-password"']);
@@ -146,6 +152,7 @@ $campo = function (string $form, string $name, string $label, string $icon, arra
   const L = 'A-Za-zÀ-ÿÑñ';
   const nameRe = new RegExp('^[' + L + ']+(?: [' + L + ']+)*$');
   const occRe  = new RegExp('^[' + L + ' .,\\-]+$');
+  const addrRe = /^[\p{L}\p{N} .,#\-\/°ºª()]+$/u;
   const mailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   const blocked = ['@cns.com', '@cns.org.bo', '@cns.rec.bo'];
 
@@ -158,7 +165,8 @@ $campo = function (string $form, string $name, string $label, string $icon, arra
     },
     register: {
       nombre: person('nombre'),
-      apellido: person('apellido'),
+      ap_paterno: person('apellido paterno'),
+      ap_materno: v => !v ? '' : v.length < 2 || v.length > 40 ? 'Entre 2 y 40 caracteres.' : !nameRe.test(v) ? 'Solo letras y espacios.' : '',
       ci: v => !v ? 'Ingresa tu CI.' : !/^\d{5,9}(-[0-9A-Z]{1,2})?$/.test(v) ? 'CI inválido (ej: 1234567 o 1234567-1A).' : '',
       telefono: v => !v ? 'Ingresa tu celular.' : !/^[67]\d{7}$/.test(v) ? 'Debe tener 8 dígitos y empezar con 6 o 7.' : '',
       fecha_nac: (v, f) => {
@@ -170,7 +178,12 @@ $campo = function (string $form, string $name, string $label, string $icon, arra
         return '';
       },
       ocupacion: v => !v ? 'Ingresa tu ocupación.' : v.length < 3 || v.length > 50 || !occRe.test(v) ? 'Ocupación inválida (3 a 50 letras).' : '',
-      direccion: v => !v ? 'Ingresa tu dirección.' : v.length < 5 || v.length > 150 ? 'Entre 5 y 150 caracteres.' : '',
+      direccion: v => !v ? 'Ingresa tu dirección.'
+        : v.length < 10 || v.length > 150 ? 'La dirección debe tener entre 10 y 150 caracteres.'
+        : !addrRe.test(v) ? 'Solo letras, números, espacios y . , # - / ( ) º'
+        : (v.match(/\p{L}/gu) || []).length < 3 ? 'Incluye el nombre de la calle o zona.'
+        : v.split(/\s+/).length < 2 ? 'Escribe al menos dos palabras (ej: Calle Murillo 123).'
+        : /(.)\1{4,}/u.test(v) ? 'Tiene caracteres repetidos sin sentido.' : '',
       correo: v => {
         const m = email(v); if (m) return m;
         return blocked.some(d => v.toLowerCase().endsWith(d)) ? 'No puedes usar un correo institucional.' : '';
@@ -221,12 +234,13 @@ $campo = function (string $form, string $name, string $label, string $icon, arra
       input.addEventListener('input', () => {
         if (input.name === 'telefono') input.value = input.value.replace(/\D/g, '').slice(0, 8);
         if (input.name === 'ci') input.value = input.value.toUpperCase().replace(/[^0-9A-Z\-]/g, '');
+        if (input.name === 'direccion') input.value = input.value.replace(/[^\p{L}\p{N} .,#\-\/°ºª()]/gu, '');
         if (input.dataset.touched || input.closest('.field').classList.contains('is-invalid')) validate(input);
         if (input.name === 'clave') { meter(input); const c2 = form.elements.clave2; if (c2 && c2.dataset.touched) validate(c2); }
         if (input.hasAttribute('data-persist')) saveDraft(input);
       });
       input.addEventListener('blur', () => {
-        if (['nombre', 'apellido'].includes(input.name)) input.value = input.value.trim().replace(/\s+/g, ' ');
+        if (['nombre', 'ap_paterno', 'ap_materno'].includes(input.name)) input.value = input.value.trim().replace(/\s+/g, ' ');
         if (input.value !== '' || input.dataset.touched) { input.dataset.touched = '1'; validate(input); }
       });
       if (input.type === 'checkbox' || input.type === 'file' || input.type === 'date')

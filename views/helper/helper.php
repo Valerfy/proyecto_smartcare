@@ -34,10 +34,21 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
         <div class="alert alert-warning">El médico ya tiene una cita en ese horario.</div>
     <?php endif; ?>
 
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'motivo_invalido'): ?>
+        <div class="alert alert-danger">El motivo debe tener entre 3 y 255 caracteres, con texto real y sin símbolos raros.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'fecha_invalida'): ?>
+        <div class="alert alert-danger">Fecha u hora inválida: debe ser un día hábil, no pasado y dentro de los próximos <?= CitaModel::DIAS_MAX_ANTICIPACION ?> días.</div>
+    <?php endif; ?>
+
    <div class="tabs" style="margin-bottom:35px;">
     <a href="index.php?controller=helper&action=index&tab=agenda"
        class="tab <?= ($tab === 'agenda' || $tab === '') ? 'active' : '' ?>">
        Agenda
+    </a>
+
+    <a href="index.php?controller=helper&action=escanear"
+       class="tab">Escanear
     </a>
 
     <a href="index.php?controller=helper&action=index&tab=agendar"
@@ -54,6 +65,7 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
        class="tab <?= $tab === 'reportes' ? 'active' : '' ?>">
        Reportes
     </a>
+
 </div>
 
     <?php if ($tab === 'agendar'): ?>
@@ -71,9 +83,10 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
             </select>
             <div style="grid-column: 1 / -1; padding: 15px; background: #f8f9fa; border-radius: 8px;">
                 <p><strong>O crear paciente nuevo:</strong></p>
-                <input type="text" name="nombre_nuevo"   placeholder="Nombre">
-                <input type="text" name="apellido_nuevo" placeholder="Apellido">
-                <input type="text" name="ci_nuevo"       placeholder="Carnet de Identidad (CI)">
+                <input type="text" name="nombre_nuevo"   placeholder="Nombre" maxlength="40" pattern="[A-Za-zÀ-ÿÑñ]+( [A-Za-zÀ-ÿÑñ]+)*" title="Solo letras y espacios">
+                <input type="text" name="ap_paterno_nuevo" placeholder="Apellido paterno" maxlength="40" pattern="[A-Za-zÀ-ÿÑñ]+( [A-Za-zÀ-ÿÑñ]+)*" title="Solo letras y espacios">
+                <input type="text" name="ap_materno_nuevo" placeholder="Apellido materno (opcional)" maxlength="40" pattern="[A-Za-zÀ-ÿÑñ]+( [A-Za-zÀ-ÿÑñ]+)*" title="Solo letras y espacios">
+                <input type="text" name="ci_nuevo"       placeholder="Carnet de Identidad (CI)" maxlength="13" pattern="\d{5,9}(-[0-9A-Za-z]{1,2})?" title="5 a 9 dígitos, complemento opcional: 1234567-1A">
             </div>
             <select name="medico" required>
                 <option value="">Seleccionar Médico</option>
@@ -84,14 +97,14 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
                     
                 <?php endforeach; ?>
             </select>
-            <input type="date" name="fecha" value="<?= date('Y-m-d') ?>" required>
+            <input type="date" name="fecha" value="<?= date('Y-m-d') ?>" min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime('+' . CitaModel::DIAS_MAX_ANTICIPACION . ' days')) ?>" required>
             <select name="hora" required>
                 <option value="">Seleccionar hora</option>
                 <?php foreach ($horarios as $h): ?>
                     <option value="<?= $h ?>"><?= substr($h, 0, 5) ?></option>
                 <?php endforeach; ?>
             </select>
-            <textarea name="motivo" rows="3" placeholder="Motivo de la consulta (opcional)"></textarea>
+            <textarea name="motivo" rows="3" maxlength="255" placeholder="Motivo de la consulta (opcional)"></textarea>
             <button type="submit" name="agendar" class="btn-success">Agendar Cita</button>
         </form>
     </div>
@@ -113,7 +126,7 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
                     </option>
                 <?php endforeach; ?>
             </select>
-            <input type="date" name="fecha" value="<?= htmlspecialchars($cita_editar['fecha']) ?>" required>
+            <input type="date" name="fecha" value="<?= htmlspecialchars($cita_editar['fecha']) ?>" min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime('+' . CitaModel::DIAS_MAX_ANTICIPACION . ' days')) ?>" required>
             <select name="hora" required>
                 <?php foreach ($horarios as $h): ?>
                     <option value="<?= $h ?>" <?= ($h == $cita_editar['hora']) ? 'selected' : '' ?>>
@@ -121,7 +134,7 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
                     </option>
                 <?php endforeach; ?>
             </select>
-            <textarea name="motivo" rows="3"><?= htmlspecialchars($cita_editar['motivo'] ?? '') ?></textarea>
+            <textarea name="motivo" rows="3" maxlength="255"><?= htmlspecialchars($cita_editar['motivo'] ?? '') ?></textarea>
             <div style="grid-column: 1 / -1; display: flex; gap: 15px;">
                 <button type="submit" class="btn-success">Guardar Cambios</button>
                 <a href="index.php?controller=helper&action=index&tab=agenda&fecha_filtro=<?= htmlspecialchars($fecha_filtro) ?>"

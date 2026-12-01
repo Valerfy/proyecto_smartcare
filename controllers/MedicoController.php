@@ -4,6 +4,9 @@ require_once __DIR__ . '/../models/UsuarioModel.php';
 require_once __DIR__ . '/../models/CitaModel.php';
 require_once __DIR__ . '/../models/HistorialModel.php';
 require_once __DIR__ . '/../models/MedicoModel.php';
+require_once __DIR__ . '/../models/SolicitudHorarioModel.php';
+require_once __DIR__ . '/../models/TratamientoModel.php';
+require_once __DIR__ . '/../models/Validador.php';
 
 class MedicoController {
 
@@ -23,11 +26,61 @@ class MedicoController {
         $citas_mes   = CitaModel::citasMesMedico($medicoId, $cal_anio, $cal_mes);
         $citas_por_dia = [];
         foreach ($citas_mes as $c) {
-            $dia = (int)date('j', strtotime($c['fecha']));
-            $citas_por_dia[$dia][] = $c;
+        $dia = (int)date('j', strtotime($c['fecha']));
+        $citas_por_dia[$dia][] = $c;
         }
-        require_once __DIR__ . '/../views/medico/index.php';
+
+$ausencias_mes = [];
+$stAus = conexion::conectar()->prepare(
+    "SELECT fecha_inicio, fecha_fin FROM solicitud_horario
+     WHERE medico_id = :m AND tipo = 'ausencia' AND estado = 'aprobada'
+       AND fecha_fin >= :inicio AND fecha_inicio <= :fin"
+);
+$inicioMes = sprintf('%04d-%02d-01', $cal_anio, $cal_mes);
+$finMes    = date('Y-m-t', strtotime($inicioMes));
+$stAus->execute([':m' => $medicoId, ':inicio' => $inicioMes, ':fin' => $finMes]);
+foreach ($stAus->fetchAll(PDO::FETCH_ASSOC) as $a) {
+    $f = strtotime($a['fecha_inicio']);
+    $t = strtotime($a['fecha_fin']);
+    for ($d = $f; $d <= $t; $d += 86400) {
+        if ((int)date('Y', $d) === $cal_anio && (int)date('n', $d) === $cal_mes) {
+            $ausencias_mes[(int)date('j', $d)] = true;
+        }
     }
+}
+
+require_once __DIR__ . '/../views/medico/index.php';
+
+    }
+    public static function horarios() {
+    self::requireAuth('medico');
+    $uid     = (int)$_SESSION['usuario_id'];
+    $medico  = MedicoModel::findByUsuarioId($uid);
+    $foto    = self::fotoUrl($medico['foto'] ?? '');
+    $horarios    = MedicoModel::horariosDelMedico($uid);          // solo lectura
+    $solicitudes = SolicitudHorarioModel::delMedico($uid);
+    $error = $_SESSION['sol_error'] ?? null;  $ok = $_SESSION['sol_ok'] ?? null;
+    unset($_SESSION['sol_error'], $_SESSION['sol_ok']);
+    $dias = [1=>'Lunes',2=>'Martes',3=>'Miércoles',4=>'Jueves',5=>'Viernes',6=>'Sábado',7=>'Domingo'];
+    require_once __DIR__ . '/../views/medico/horarios.php';
+}
+
+public static function crearSolicitud() {
+    self::requireAuth('medico');
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $e = SolicitudHorarioModel::crear((int)$_SESSION['usuario_id'], $_POST);
+        if ($e) $_SESSION['sol_error'] = $e;
+        else    $_SESSION['sol_ok'] = 'Solicitud enviada. Recepción o administración la revisará.';
+    }
+    header('Location: index.php?controller=medico&action=horarios'); exit();
+}
+
+public static function cancelarSolicitud() {
+    self::requireAuth('medico');
+    if ($_SERVER['REQUEST_METHOD'] === 'POST')
+        SolicitudHorarioModel::cancelar((int)($_POST['id'] ?? 0), (int)$_SESSION['usuario_id']);
+    header('Location: index.php?controller=medico&action=horarios'); exit();
+}
 
     public static function citas() {
         self::requireAuth('medico');
@@ -43,16 +96,22 @@ class MedicoController {
         self::requireAuth('medico');
         $id   = (int)($_GET['id'] ?? 0);
         $cita = CitaModel::findById($id);
-        if (!$cita) {
+        if (!$cita || (int)$cita['medico_id'] !== (int)$_SESSION['usuario_id']) {
             header('Location: index.php?controller=medico&action=index');
+            exit();
+        }
+        if ($motivo = CitaModel::motivoNoAtendible($cita)) {
+            header('Location: index.php?controller=medico&action=index&msg=' . $motivo);
             exit();
         }
         $uid    = $_SESSION['usuario_id'];
         $medico = MedicoModel::findByUsuarioId($uid);
         $foto   = self::fotoUrl($medico['foto'] ?? '');
+        $errores = $_SESSION['consulta_errores'] ?? []; $old = $_SESSION['consulta_old'] ?? [];
+        unset($_SESSION['consulta_errores'], $_SESSION['consulta_old']);
         require_once __DIR__ . '/../views/medico/atender_cita.php';
     }
-
+    
    public static function guardarDiagnostico() {
     self::requireAuth('medico');
 
@@ -62,25 +121,56 @@ class MedicoController {
     }
 
     $citaId           = (int)($_POST['cita_id']          ?? 0);
+    $iniciaTrat = !empty($_POST['iniciar_tratamiento']);
     $diagnostico      = trim($_POST['diagnostico']        ?? '');
     $observacion      = trim($_POST['observacion']        ?? '');
+    $receta = trim($_POST['receta'] ?? '');
     $tipo_sangre      = trim($_POST['tipo_sangre']        ?? '');
     $enfermedades     = trim($_POST['enfermedades']       ?? '');
     $alergias         = trim($_POST['alergias']           ?? '');
     $medicamentos     = trim($_POST['medicamentos']       ?? '');
     $presion_arterial = trim($_POST['presion_arterial']   ?? '');
-    $peso             = $_POST['peso']  !== '' ? (float)$_POST['peso']  : null;
-    $talla            = $_POST['talla'] !== '' ? (float)$_POST['talla'] : null;
+    $peso             = ($_POST['peso'] ?? '') !== '' ? (float)$_POST['peso']  : null;
+    $talla            = ($_POST['talla'] ?? '') !== '' ? (float)$_POST['talla'] : null;
 
     if (!$citaId || empty($diagnostico)) {
         header('Location: index.php?controller=medico&action=index');
         exit();
     }
 
+    $errores = array_filter([
+    Validador::textoClinico($diagnostico, 'Diagnóstico', 5, 500, true),
+    Validador::textoClinico($observacion, 'Observaciones', 5, 1000),
+    Validador::receta($receta),
+    Validador::listaClinica($medicamentos, 'Medicamentos', 150),
+    Validador::listaClinica($enfermedades, 'Enfermedades', 200),
+    Validador::listaClinica($alergias, 'Alergias', 200),
+    Validador::presion($presion_arterial),
+    Validador::tipoSangre($tipo_sangre),
+    Validador::numeroEntre((string)($_POST['peso']  ?? ''), 'Peso (kg)', 1, 300),
+    Validador::numeroEntre((string)($_POST['talla'] ?? ''), 'Talla (m)', 0.5, 2.5),
+    $iniciaTrat ? TratamientoModel::validar(trim($_POST['trat_descripcion'] ?? ''),
+                                        trim($_POST['trat_fin'] ?? ''), trim($_POST['trat_proximo'] ?? '')) : null,
+]);
+if ($errores) {
+    $_SESSION['consulta_errores'] = array_values($errores);
+    $_SESSION['consulta_old']     = $_POST;
+    header("Location: index.php?controller=medico&action=atenderCita&id=$citaId");
+    exit();
+}
+
+    $citaProp = CitaModel::findById($citaId);
+if (!$citaProp || (int)$citaProp['medico_id'] !== (int)$_SESSION['usuario_id']) {
+    header('Location: index.php?controller=medico&action=index'); exit();
+}
+    if ($motivo = CitaModel::motivoNoAtendible($citaProp)) {
+        header('Location: index.php?controller=medico&action=index&msg=' . $motivo); exit();
+    }
+
     $ok = HistorialModel::guardarDiagnostico(
         $citaId, $diagnostico, $observacion,
         $tipo_sangre, $enfermedades, $alergias,
-        $medicamentos, $presion_arterial, $peso, $talla
+        $medicamentos, $presion_arterial, $peso, $talla, $receta
     );
     if ($ok) {
         $cita = CitaModel::findById($citaId);
@@ -92,6 +182,14 @@ class MedicoController {
                 'info',
                 $citaId
             );
+        if ($iniciaTrat) {
+            try {
+                TratamientoModel::crear((int)$cita['paciente_id'], (int)$_SESSION['usuario_id'], $citaId,
+                    trim($_POST['trat_descripcion'] ?? ''), trim($_POST['trat_fin'] ?? ''), trim($_POST['trat_proximo'] ?? ''));
+            } catch (Throwable $e) {
+                error_log('crear tratamiento: ' . $e->getMessage());
+            }
+        }
         }
         header('Location: index.php?controller=medico&action=index&msg=exito');
     } else {
@@ -128,16 +226,23 @@ class MedicoController {
         $medico  = MedicoModel::findByUsuarioId($uid);
         $foto    = self::fotoUrl($medico['foto'] ?? '');
         $mensaje = '';
+        $mensajeError = '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $telefono  = trim($_POST['telefono']  ?? '');
-            $direccion = trim($_POST['direccion'] ?? '');
-            UsuarioModel::actualizar(
-                $uid, $medico['nombre'], $medico['apellido'],
-                $medico['ci'], $medico['correo'], $medico['rol'],
-                $medico['matricula'] ?? '', $telefono, $direccion
-            );
-            $mensaje = 'Datos actualizados correctamente.';
-            $medico  = MedicoModel::findByUsuarioId($uid);
+            $direccion = preg_replace('/\s+/', ' ', trim($_POST['direccion'] ?? ''));
+            $errores   = array_filter([Validador::telefono($telefono), Validador::direccion($direccion)]);
+            if ($errores) {
+                $mensajeError = implode(' ', $errores);
+            } else {
+                $uBase = UsuarioModel::findById($uid);
+                UsuarioModel::actualizar(
+                    $uid, $medico['nombre'], $uBase['ap_paterno'], $uBase['ap_materno'],
+                    $medico['ci'], $medico['correo'], $medico['rol'],
+                    $medico['matricula'] ?? '', $telefono, $direccion
+                );
+                $mensaje = 'Datos actualizados correctamente.';
+                $medico  = MedicoModel::findByUsuarioId($uid);
+            }
         }
         $datos      = $medico;
         $fotoActual = self::fotoUrl($medico['foto'] ?? '');

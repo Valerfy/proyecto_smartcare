@@ -42,6 +42,9 @@ if (!isset($_SESSION['usuario_id'])) {
             <?php include __DIR__ . '/includes/navegacion.php'; ?>
             <h2 class="mb-4">Mi Perfil</h2>
 
+            <?php foreach ($errores ?? [] as $err): ?>
+                <div class="alert alert-danger"><?= htmlspecialchars($err) ?></div>
+            <?php endforeach; ?>
             <?php if (!empty($mensaje)): ?>
                 <div class="alert alert-success"><?= htmlspecialchars($mensaje) ?></div>
             <?php endif; ?>
@@ -69,15 +72,20 @@ if (!isset($_SESSION['usuario_id'])) {
                                   enctype="multipart/form-data">
 
                                 <div class="row mb-3">
-                                    <div class="col-md-6">
+                                    <div class="col-md-4">
                                         <label class="form-label">Nombre</label>
                                         <input type="text" name="nombre" class="form-control"
                                                value="<?= htmlspecialchars($userData['nombre']) ?>" required>
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Apellido</label>
-                                        <input type="text" name="apellido" class="form-control"
-                                               value="<?= htmlspecialchars($userData['apellido']) ?>" required>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Apellido paterno</label>
+                                        <input type="text" name="ap_paterno" class="form-control"
+                                               value="<?= htmlspecialchars($userData['ap_paterno'] ?? '') ?>" required>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Apellido materno</label>
+                                        <input type="text" name="ap_materno" class="form-control"
+                                               value="<?= htmlspecialchars($userData['ap_materno'] ?? '') ?>">
                                     </div>
                                 </div>
 
@@ -89,19 +97,19 @@ if (!isset($_SESSION['usuario_id'])) {
 
                                 <div class="mb-3">
                                     <label class="form-label">Teléfono</label>
-                                    <input type="tel" name="telefono" class="form-control"
+                                    <input type="tel" name="telefono" class="form-control" required maxlength="8" pattern="[67][0-9]{7}" inputmode="numeric" title="8 dígitos, empieza con 6 o 7"
                                            value="<?= htmlspecialchars($userData['telefono'] ?? '') ?>">
                                 </div>
 
                                 <div class="mb-3">
                                     <label class="form-label">Fecha de Nacimiento</label>
-                                    <input type="date" name="fecha_nac" class="form-control"
+                                    <input type="date" name="fecha_nac" class="form-control" required min="<?= date('Y-m-d', strtotime('-110 years')) ?>" max="<?= date('Y-m-d', strtotime('-18 years')) ?>"
                                            value="<?= htmlspecialchars($userData['fecha_nac'] ?? '') ?>">
                                 </div>
 
                                 <div class="mb-3">
                                     <label class="form-label">Dirección</label>
-                                    <textarea name="direccion" class="form-control"
+                                    <textarea name="direccion" class="form-control" required minlength="10" maxlength="150"
                                               rows="2"><?= htmlspecialchars($userData['direccion'] ?? '') ?></textarea>
                                 </div>
 
@@ -124,5 +132,10 @@ if (!isset($_SESSION['usuario_id'])) {
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="../assets/js/sidebar.js"></script>
+<script>
+document.querySelector('[name=direccion]').addEventListener('input', e => {
+  e.target.value = e.target.value.replace(/[^\p{L}\p{N} .,#\-\/°ºª()]/gu, '');
+});
+</script>
 </body>
 </html>

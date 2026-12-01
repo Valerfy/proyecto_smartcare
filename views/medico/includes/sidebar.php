@@ -50,6 +50,13 @@ $horario       = $medico['horario'] ?? '';
         </li>
 
         <li class="nav-item">
+            <a class="nav-link menu-link" href="index.php?controller=medico&action=horarios">
+                <i class="bi bi-clock-history"></i>
+                <span>Mis Horarios</span>
+            </a>
+        </li>
+
+        <li class="nav-item">
             <a class="nav-link menu-link" href="index.php?controller=medico&action=misPacientes">
                 <i class="bi bi-people-fill"></i>
                 <span>Mis Pacientes</span>

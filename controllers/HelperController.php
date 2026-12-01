@@ -45,8 +45,16 @@ require_once __DIR__ . '/../views/helper/helper.php';
         $fecha     = $_POST['fecha']           ?? '';
         $hora      = $_POST['hora']            ?? '';
         $motivo    = trim($_POST['motivo']     ?? '');
+        if (Validador::textoClinico($motivo, 'Motivo', 3, 255)) {
+            header("Location: index.php?controller=helper&action=index&editar={$cita_id}&error=motivo_invalido");
+            exit();
+        }
         if (!$cita_id || !$medico_id || !$fecha || !$hora) {
             header('Location: index.php?controller=helper&action=index&error=datos_incompletos');
+            exit();
+        }
+        if (!CitaModel::horaValida((string)$hora) || CitaModel::validarFecha((string)$fecha) !== null) {
+            header("Location: index.php?controller=helper&action=index&editar={$cita_id}&error=fecha_invalida");
             exit();
         }
         $ok = CitaModel::editarCita($cita_id, $medico_id, $fecha, $hora, $motivo);
@@ -65,6 +73,19 @@ require_once __DIR__ . '/../views/helper/helper.php';
         $validos = ['pendiente', 'confirmada', 'completada', 'cancelada'];
         if ($id && in_array($estado, $validos)) {
             CitaModel::cambiarEstado($id, $estado);
+            if (in_array($estado, ['confirmada', 'cancelada'], true)) {
+                $c = CitaModel::findById($id);
+                if ($c && !empty($c['paciente_id'])) {
+                    $cuando = date('d/m/Y', strtotime($c['fecha'])) . ' a las ' . substr($c['hora'], 0, 5);
+                    UsuarioModel::crearNotificacion(
+                        $c['paciente_id'],
+                        $estado === 'confirmada' ? 'Cita confirmada' : 'Cita cancelada',
+                        $estado === 'confirmada' ? "Tu cita del $cuando fue confirmada." : "Tu cita del $cuando fue cancelada por recepción.",
+                        $estado === 'confirmada' ? 'exito' : 'advertencia',
+                        $id
+                    );
+                }
+            }
         }
         $fecha = $_GET['fecha'] ?? date('Y-m-d');
         header("Location: index.php?controller=helper&action=index&tab=agenda&fecha_filtro={$fecha}");
@@ -89,22 +110,86 @@ require_once __DIR__ . '/../views/helper/helper.php';
 
     require_once __DIR__ . '/../views/helper/ficha.php';
 }
+    // Clave para firmar el enlace del QR (cámbiala por una frase tuya).
+    private const CLAVE_FICHA = 'smartcare-cns-ficha-cambia-esta-frase';
 
+    private static function tokenFicha(int $id): string {
+        return substr(hash_hmac('sha256', 'ficha:' . $id, self::CLAVE_FICHA), 0, 16);
+    }
+
+    // Lo abre el QR de la ficha: muestra la ficha a quien la escanee (sin iniciar sesión).
+    public static function verFicha() {
+        $codigo = (string)($_GET['codigo'] ?? '');
+        $t      = (string)($_GET['t'] ?? '');
+        if (!preg_match('/^FICHA-(\d{1,10})$/', $codigo, $m)
+            || !hash_equals(self::tokenFicha((int)$m[1]), $t)) {
+            http_response_code(404);
+            die('Ficha no válida o enlace incompleto.');
+        }
+        $id   = (int)$m[1];
+        $cita = CitaModel::fichaCompleta($id);
+        if (!$cita) { http_response_code(404); die('Ficha no encontrada.'); }
+
+        $paciente     = trim($cita['paciente_nombre'] . ' ' . $cita['paciente_apellido']);
+        $medico       = trim($cita['medico_nombre'] . ' ' . $cita['medico_apellido']);
+        $numero_ficha = str_pad((string)$id, 4, '0', STR_PAD_LEFT);
+        $esHoy        = $cita['fecha'] === date('Y-m-d');
+        // Solo el recepcionista con sesión iniciada ve el botón de confirmar llegada
+        $puedeConfirmar = ($_SESSION['rol'] ?? '') === 'recepcionista'
+                          && $esHoy && $cita['estado'] === 'pendiente';
+        require_once __DIR__ . '/../views/helper/ver_ficha.php';
+    }
+
+public static function escanear() {
+    self::requireAuth('recepcionista');
+    require_once __DIR__ . '/../views/helper/escanear.php';
+}
+public static function buscarFicha() {          // lo llama el escáner
+    self::requireAuth('recepcionista');
+    header('Content-Type: application/json; charset=utf-8');
+    // Acepta "FICHA-0024" o el enlace completo que lleva el QR (…&codigo=FICHA-0024)
+    if (!preg_match('/FICHA-(\d{1,10})(?!\d)/', (string)($_GET['codigo'] ?? ''), $m)) {
+        echo json_encode(['ok' => false, 'msg' => 'Este QR no es una ficha de SmartCare.']); exit();
+    }
+    $id = (int)$m[1];
+    $c  = CitaModel::fichaCompleta($id);
+    if (!$c) { echo json_encode(['ok' => false, 'msg' => 'Ficha no encontrada.']); exit(); }
+    echo json_encode([
+        'ok' => true, 'id' => $id,
+        'paciente' => trim($c['paciente_nombre'] . ' ' . $c['paciente_apellido']),
+        'medico'   => trim($c['medico_nombre'] . ' ' . $c['medico_apellido']),
+        'fecha'    => date('d/m/Y', strtotime($c['fecha'])), 'hora' => substr($c['hora'], 0, 5),
+        'fecha_iso'=> $c['fecha'],
+        'estado'   => $c['estado'],
+        'es_hoy'   => $c['fecha'] === date('Y-m-d'),
+        'puede_confirmar' => $c['fecha'] === date('Y-m-d') && $c['estado'] === 'pendiente',
+    ]);
+    exit();
+}
     private static function agendarCita(): string {
         $medicoId   = (int)($_POST['medico'] ?? 0);
         $fecha      = $_POST['fecha']        ?? '';
         $hora       = $_POST['hora']         ?? '';
         $motivo     = trim($_POST['motivo']  ?? '');
+        if ($errMotivo = Validador::textoClinico($motivo, 'Motivo', 3, 255)) {
+            return '<div class="alert alert-danger">' . htmlspecialchars($errMotivo) . '</div>';
+        }
         $pacienteId = null;
         if (!empty($_POST['paciente'])) {
             $pacienteId = (int)$_POST['paciente'];
-        } elseif (!empty($_POST['nombre_nuevo']) && !empty($_POST['apellido_nuevo'])) {
+        } elseif (!empty($_POST['nombre_nuevo']) && !empty($_POST['ap_paterno_nuevo'])) {
             $ci     = trim($_POST['ci_nuevo'] ?? '');
+            $errNuevo = Validador::nombre(trim($_POST['nombre_nuevo']), 'Nombre')
+                     ?? Validador::nombre(trim($_POST['ap_paterno_nuevo']), 'Apellido paterno')
+                     ?? Validador::apellidoOpcional(trim($_POST['ap_materno_nuevo'] ?? ''), 'Apellido materno')
+                     ?? ($ci !== '' ? Validador::ci($ci) : null);
+            if ($errNuevo) return '<div class="alert alert-danger">' . htmlspecialchars($errNuevo) . '</div>';
             $correo = 'temp.' . time() . rand(100, 999) . '@temp.com';
             try {
                 $pacienteId = UsuarioModel::registrar(
                     trim($_POST['nombre_nuevo']),
-                    trim($_POST['apellido_nuevo']),
+                    trim($_POST['ap_paterno_nuevo']),
+                    trim($_POST['ap_materno_nuevo'] ?? ''),
                     $ci ?: ('TEMP' . time()),
                     '00000000', $correo,
                     password_hash('smartcare', PASSWORD_DEFAULT),
@@ -117,6 +202,18 @@ require_once __DIR__ . '/../views/helper/helper.php';
         if (!$pacienteId || !$medicoId || !$fecha || !$hora) {
             return '<div class="alert alert-danger">Faltan datos para agendar la cita.</div>';
         }
+        if (!CitaModel::horaValida((string)$hora)) {
+            return '<div class="alert alert-danger">La hora seleccionada no es válida.</div>';
+        }
+        if (($errFecha = CitaModel::validarFecha((string)$fecha)) !== null) {
+            return '<div class="alert alert-danger">' . htmlspecialchars($errFecha) . '</div>';
+        }
+        if (!MedicoModel::atiendeEn($medicoId, $fecha, $hora)) {
+            return '<div class="alert alert-danger">El médico no atiende en ese día u horario.</div>';
+        }
+        if ($fecha . ' ' . substr($hora, 0, 5) < date('Y-m-d H:i')) {
+            return '<div class="alert alert-danger">No puedes agendar una cita en una hora que ya pasó.</div>';
+        }
         if (!CitaModel::horarioDisponible($medicoId, $fecha, $hora)) {
             return '<div class="alert alert-warning">El horario ya está ocupado.</div>';
         }
@@ -127,6 +224,13 @@ require_once __DIR__ . '/../views/helper/helper.php';
         if (!$citaId) {
             return '<div class="alert alert-danger">No se pudo agendar la cita. Intenta con otro horario.</div>';
         }
+        UsuarioModel::crearNotificacion(
+            $pacienteId,
+            'Cita agendada',
+            'Recepción registró tu cita para el ' . date('d/m/Y', strtotime($fecha)) . ' a las ' . substr($hora, 0, 5) . '.',
+            'exito',
+            $citaId
+        );
         return '<div class="alert alert-success">Cita agendada correctamente.</div>';
     }
     

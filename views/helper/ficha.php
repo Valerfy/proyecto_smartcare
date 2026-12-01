@@ -32,9 +32,16 @@
             <span class="label">Motivo</span>
             <?= htmlspecialchars($cita['motivo'] ?: 'Consulta general') ?>
         </div>
-        <div class="qr">
-            <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=Ficha<?= $numero_ficha ?>" alt="QR Code">
-        </div>
+<?php
+        // El QR lleva un ENLACE: con cualquier lector del celular abre el escáner de recepción
+        // y muestra la ficha. (El código "FICHA-0024" también va dentro del enlace.)
+        $esquema  = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $urlFicha = $esquema . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
+                  . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') . '/index.php'
+                  . '?controller=helper&action=verFicha&codigo=FICHA-' . $numero_ficha
+          . '&t=' . self::tokenFicha((int)$id);
+        ?>
+        <div class="qr"><div id="qr-ficha" data-codigo="<?= htmlspecialchars($urlFicha) ?>"></div></div>
         <div class="paciente">
             <?= htmlspecialchars($cita['paciente_nombre'] . ' ' . $cita['paciente_apellido']) ?>
         </div>
@@ -47,6 +54,13 @@
     <a href="index.php?controller=helper&action=index&tab=agenda" class="btn btn-back">← Regresar al Panel</a>
     <?php include __DIR__ . '/../components/volver.php'; ?>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+  new ZXing.BrowserQRCodeSvgWriter()
+    .writeToDom('#qr-ficha', document.getElementById('qr-ficha').dataset.codigo, 220, 220);
+
+</script>
 
 </body>
 </html>

@@ -108,3 +108,16 @@ body.auth-body{margin:0;min-height:100vh;display:flex;align-items:center;justify
 @media (prefers-reduced-motion:reduce){
   .auth-card.anim-left .auth-overlay,.auth-card.anim-right .auth-overlay{animation-duration:1ms}.ov{transition:none}
 }
+
+/* ---- Recuperación de cuenta ---- */
+.forgot{display:flex;justify-content:flex-end;margin:-4px 0 16px;font-size:13px}
+.steps{list-style:none;display:flex;gap:8px;margin:0 0 20px;padding:0;font-size:11.5px;font-weight:600;color:var(--mut)}
+.steps li{flex:1;display:flex;flex-direction:column;gap:6px}
+.steps li::before{content:"";height:4px;border-radius:4px;background:var(--line);transition:background .25s}
+.steps li.active,.steps li.done{color:var(--a1)}
+.steps li.active::before,.steps li.done::before{background:var(--a1)}
+.input input.code-input{padding:0 12px;text-align:center;text-indent:.5em;letter-spacing:.5em;font-size:22px;font-weight:700;color:var(--a3)}
+.link-btn{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--a1);cursor:pointer}
+.link-btn:not(:disabled):hover{text-decoration:underline}
+.link-btn:disabled{color:var(--mut);cursor:default}
+.alt form{display:inline;margin:0}

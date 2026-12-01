@@ -185,3 +185,18 @@
         width: 100%;
     }
 }
+
+/* ---------- Módulos Auditoría / Procedimientos / Optimización ---------- */
+.table.tabla-bd td { color: #000000; padding: 10px 12px; vertical-align: middle; }
+.table.tabla-bd thead th { padding: 10px 12px; font-size: 0.85rem; }
+.table.tabla-bd tbody tr:hover { transform: none; }
+.stat-tile { background: #0f172a; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px 18px; }
+.stat-tile .valor { font-size: 1.7rem; font-weight: 600; color: #fff; line-height: 1.1; }
+.stat-tile .etiqueta { color: #94a3b8; font-size: 0.82rem; }
+.cambios summary { cursor: pointer; color: #a78bfa; font-size: 0.85rem; }
+.cambios table { margin-top: 8px; font-size: 0.82rem; }
+.cambios .antes { color: #fca5a5; }
+.cambios .despues { color: #86efac; }
+.codigo-sql { background: #0b1220; border: 1px solid #334155; border-radius: 10px; padding: 12px 14px;
+              color: #e2e8f0; font-size: 0.8rem; white-space: pre-wrap; margin: 0; }
+.texto-suave { color: #94a3b8; }

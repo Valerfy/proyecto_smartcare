@@ -24,6 +24,15 @@
 
         <div class="container-fluid px-4">
             <?php $volverSoloRegistrar = true; include __DIR__ . '/../components/volver.php'; ?>
+            <?php if (isset($_GET['msg']) && in_array($_GET['msg'], ['futura', 'cancelada'], true)): ?>
+                <div class="alert alert-warning alert-dismissible fade show border-0 shadow-sm" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    <?= $_GET['msg'] === 'futura'
+                        ? 'No puedes registrar la consulta de una cita que todavía no ha llegado. Podrás atenderla el día de la cita.'
+                        : 'Esa cita está cancelada y no se puede atender.' ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <?php endif; ?>
             <?php if (isset($_GET['msg']) && $_GET['msg'] == 'exito'): ?>
                 <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
                     <i class="bi bi-check-circle-fill me-2"></i> Paciente atendido y guardado en historial.
@@ -114,26 +123,36 @@
                                 $celda++;
                             }
                             while ($dia <= $dias_en_mes) {
-                                $es_hoy   = ($dia == $hoy_d && $cal_mes == $hoy_m && $cal_anio == $hoy_a);
-                                $tiene    = isset($citas_por_dia[$dia]);
-                                $n_citas  = $tiene ? count($citas_por_dia[$dia]) : 0;
+                                $es_hoy     = ($dia == $hoy_d && $cal_mes == $hoy_m && $cal_anio == $hoy_a);
+                                $tiene      = isset($citas_por_dia[$dia]);
+                                $n_citas    = $tiene ? count($citas_por_dia[$dia]) : 0;
+                                $es_ausencia = !empty($ausencias_mes[$dia]);
+                                
+                                $bg   = $es_hoy       ? 'background:#0f5132;color:white;'
+                                : ($es_ausencia ? 'background:#f8d7da;'          // rojo suave = ausencia
+                                : ($tiene      ? 'background:#d1e7dd;'
+                                : ''));
 
-                                $bg   = $es_hoy   ? 'background:#0f5132;color:white;'
-                                      : ($tiene   ? 'background:#d1e7dd;'
-                                                  : '');
                                 $cls  = 'align-top p-1';
 
                                 echo "<td class=\"$cls\" style=\"height:70px;$bg\">";
                                 echo "<div class='fw-bold " . ($es_hoy ? 'text-white' : 'text-dark') . " mb-1'>" . $dia . "</div>";
-
-                                if ($tiene) {
+                                
+                                if ($es_ausencia) {
+                                    echo "<span class='badge bg-danger w-100 mb-1' style='font-size:0.65rem;'>Ausencia</span>";
+                                    }
+                                    
+                                    if ($tiene) {
                                     foreach ($citas_por_dia[$dia] as $cita) {
                                         $hora  = date("H:i", strtotime($cita['hora']));
                                         $nomb  = htmlspecialchars($cita['nombre'] . ' ' . $cita['apellido']);
                                         $badge = $cita['estado'] === 'completada' ? 'bg-success' : 'bg-primary';
-                                        echo "<a href='index.php?controller=medico&action=atenderCita&id={$cita['id']}'
+                                        $futura = $cita['fecha'] > date('Y-m-d');
+                                        $href   = $futura ? '' : " href='index.php?controller=medico&action=atenderCita&id={$cita['id']}'";
+                                        $tit    = $futura ? "$nomb · $hora (aún no se puede atender)" : "$nomb · $hora";
+                                        echo "<a$href
                                                  class='d-block text-decoration-none mb-1'
-                                                 title='$nomb · $hora'
+                                                 title='$tit'
                                                  style='font-size:0.68rem;'>
                                                 <span class='badge $badge w-100 text-truncate'>$hora $nomb</span>
                                               </a>";

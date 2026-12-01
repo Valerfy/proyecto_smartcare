@@ -1,0 +1,32 @@
+/* Campo de etiquetas con sugerencias */
+.tag-input { position: relative; }
+.tag-input .ti-box {
+  display: flex; flex-wrap: wrap; gap: .35rem; align-items: center;
+  min-height: 42px; padding: .3rem .5rem; background: #fff; cursor: text;
+  border: var(--bs-border-width, 1px) solid var(--bs-border-color, #dee2e6);
+  border-radius: var(--bs-border-radius, .375rem);
+}
+.tag-input .ti-box:focus-within {
+  border-color: #86b7fe; box-shadow: 0 0 0 .25rem rgba(13,110,253,.25);
+}
+.tag-input .ti-input { flex: 1 1 140px; min-width: 120px; border: 0; outline: 0; padding: .2rem 0; background: transparent; }
+.tag-input .ti-chip {
+  display: inline-flex; align-items: center; gap: .3rem; max-width: 100%;
+  background: #e7f1ff; color: #0a58ca; border-radius: 1rem; padding: .15rem .35rem .15rem .7rem; font-size: .875rem;
+}
+.tag-input .ti-chip button {
+  border: 0; background: transparent; color: inherit; font-size: 1.1rem; line-height: 1; padding: 0 .25rem; cursor: pointer;
+}
+.tag-input .ti-chip button:hover { color: #dc3545; }
+.tag-input .ti-list {
+  position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin: .15rem 0 0; padding: .25rem 0;
+  list-style: none; background: #fff; border: 1px solid #dee2e6; border-radius: .375rem;
+  box-shadow: 0 .5rem 1rem rgba(0,0,0,.15); max-height: 260px; overflow-y: auto;
+}
+.tag-input .ti-list li {
+  display: flex; justify-content: space-between; gap: 1rem; padding: .4rem .75rem; cursor: pointer;
+}
+.tag-input .ti-list li small { color: #6c757d; text-align: right; }
+.tag-input .ti-list li.activo, .tag-input .ti-list li:hover { background: #e7f1ff; }
+.tag-input .ti-list li.ti-manual { border-top: 1px solid #eee; font-style: italic; }
+.tag-input .ti-aviso { color: #dc3545; font-size: .8rem; min-height: 1rem; }

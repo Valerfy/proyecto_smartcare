@@ -7,11 +7,11 @@ class ReporteModel {
     public static function historialParaReporte($medicoId, $fechaDesde = '', $fechaHasta = '', $pacienteId = null) {
         $conexion = conexion::conectar();
 
-        $sql = "SELECT h.diagnostico, h.observacion,
+        $sql = "SELECT h.diagnostico, h.observacion, h.receta_texto,
                        a.tipo_sangre, a.enfermedades, a.alergias,
-                       (SELECT GROUP_CONCAT(r.medicamento ORDER BY r.id SEPARATOR ', ')
-                        FROM receta r WHERE r.historial_id = h.id) AS medicamentos,
-                       h.presion_arterial, h.peso, h.talla,
+                       " . HistorialModel::SQL_MEDICAMENTOS . ",
+                       " . HistorialModel::SQL_PRESION . ",
+                       h.peso, h.talla,
                        c.fecha, c.hora, c.motivo,
                        u.nombre, u.apellido, u.ci, u.fecha_nac,
                        COALESCE(e.nombre, 'Sin especialidad') AS especialidad

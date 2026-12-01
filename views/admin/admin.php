@@ -16,22 +16,7 @@
 
     
 <div class="d-flex">
-    <div class="sidebar p-4">
-        <div class="d-flex align-items-center gap-3 mb-5">
-            <span class="fs-2">⚛️</span>
-            <h4 class="mb-0 fw-bold">SMARTCARE CNS</h4>
-        </div>
-        <div class="text-center mb-5">
-            <img src="<?= htmlspecialchars($fotoActual) ?>"
-                 class="rounded-circle border border-light shadow-sm mb-3" width="90">
-            <h6 class="mb-1"><?= htmlspecialchars($userData['nombre'] . ' ' . $userData['apellido']) ?></h6>
-            <small class="text-light opacity-75">Administrador</small>
-        </div>
-        <a href="#" class="active"><i class="bi bi-people-fill"></i> Usuarios</a>
-        <a href="index.php?controller=auth&action=logout" class="mt-auto text-danger">
-            <i class="bi bi-box-arrow-left"></i> Cerrar sesión
-        </a>
-    </div>
+    <?php include __DIR__ . '/includes/sidebar.php'; ?>
 
     <div class="main-content flex-grow-1 p-4">
 
@@ -40,7 +25,7 @@
         </button>
 
         <?php if ($mensaje): ?>
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <div class="alert alert-<?= strpos($mensaje, 'Error') === 0 ? 'danger' : 'success' ?> alert-dismissible fade show" role="alert">
                 <?= htmlspecialchars($mensaje) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
@@ -63,22 +48,27 @@
                         <input type="hidden" name="id" value="<?= $editarUsuario['id'] ?>">
                     <?php endif; ?>
 
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <input type="text" name="nombre" class="form-control"
                                value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['nombre']) : '' ?>"
                                placeholder="Nombre" required>
                     </div>
-                    <div class="col-md-3">
-                        <input type="text" name="apellido" class="form-control"
-                               value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['apellido']) : '' ?>"
-                               placeholder="Apellido" required>
+                    <div class="col-md-2">
+                        <input type="text" name="ap_paterno" class="form-control"
+                               value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['ap_paterno'] ?? '') : '' ?>"
+                               placeholder="Apellido paterno" required>
+                    </div>
+                    <div class="col-md-2">
+                        <input type="text" name="ap_materno" class="form-control"
+                               value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['ap_materno'] ?? '') : '' ?>"
+                               placeholder="Apellido materno (opcional)">
                     </div>
                     <div class="col-md-2">
                         <input type="text" name="ci" class="form-control"
                                value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['ci'] ?? '') : '' ?>"
                                placeholder="CI" required>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-4">
                         <input type="text" name="matricula" class="form-control"
                                value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['matricula'] ?? '') : '' ?>"
                                placeholder="Matrícula / Nº asegurado">
@@ -179,7 +169,7 @@ function tabUsuarios(array $usuarios, ?string $rol, string $id, bool $activo = f
                 <?php foreach ($usuarios as $u):
                     if ($rol && $u['rol'] !== $rol) continue; ?>
                     <tr>
-                        <td><?= htmlspecialchars($u['nombre'] . ' ' . $u['apellido']) ?></td>
+                        <td><?= htmlspecialchars(trim($u['nombre'] . ' ' . ($u['ap_paterno'] ?? $u['apellido'] ?? '') . ' ' . ($u['ap_materno'] ?? ''))) ?></td>
                         <td><?= htmlspecialchars($u['ci'] ?? 'N/A') ?></td>
                         <td><?= htmlspecialchars($u['matricula'] ?? 'N/A') ?></td>
                         <td><?= htmlspecialchars($u['correo']) ?></td>
@@ -223,7 +213,7 @@ const rolSelect     = document.getElementById('rol');
 const espDiv        = document.getElementById('campo-especialidad');
 const correoInput   = document.getElementById('correo');
 const nombreInput   = document.querySelector('input[name="nombre"]');
-const apellidoInput = document.querySelector('input[name="apellido"]');
+const apellidoInput = document.querySelector('input[name="ap_paterno"]');
 let correoManual    = false;
 
 function toggleMedicoFields() {

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 session_start();
+date_default_timezone_set('America/La_Paz');
 
 define('ROOT', dirname(__DIR__));
 

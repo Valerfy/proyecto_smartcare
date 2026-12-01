@@ -19,6 +19,17 @@ class MedicoModel {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public static function validarBloque(int $dia, string $ini, string $fin): ?string {
+        if ($dia < 1 || $dia > 7) return 'Día inválido.';
+        if (!preg_match('/^\d{2}:\d{2}$/', $ini) || !preg_match('/^\d{2}:\d{2}$/', $fin)) return 'Hora inválida.';
+        if ($fin <= $ini)                     return 'La hora de fin debe ser mayor que la de inicio.';
+        if ($ini < '06:00' || $fin > '22:00') return 'El horario debe estar entre 06:00 y 22:00.';
+        if ((int)substr($ini, 3, 2) % 30 || (int)substr($fin, 3, 2) % 30) {
+            return 'Usa horas en punto o y media (08:00, 08:30...).';
+        }
+        return null;
+    }
+
     public static function findByUsuarioId($usuarioId) {
         $conexion = conexion::conectar();
         $sql  = "SELECT * FROM vw_medico_perfil WHERE id = :usuario_id LIMIT 1";
@@ -93,6 +104,20 @@ class MedicoModel {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /** Horarios reales del médico (para la pantalla "Mis Horarios"). Solo lo que está en la BD. */
+    public static function horariosDelMedico(int $usuarioId): array
+    {
+        $conexion = conexion::conectar();
+        $stmt = $conexion->prepare(
+            "SELECT dia_semana, hora_inicio, hora_fin
+             FROM horario_medico
+             WHERE medico_id = :id
+             ORDER BY dia_semana, hora_inicio"
+        );
+        $stmt->execute([':id' => $usuarioId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public static function horariosPorMedico(array $medicoIds): array {
         $resultado = [];
         foreach ($medicoIds as $id) {
@@ -119,6 +144,7 @@ class MedicoModel {
             );
         }
 
+        // Solo si un médico no tiene NINGÚN horario, se usa el por defecto
         foreach ($resultado as $mid => $dias) {
             if (empty($dias)) {
                 for ($d = 1; $d <= 5; $d++) {
@@ -130,6 +156,8 @@ class MedicoModel {
     }
 
     public static function atiendeEn(int $medicoId, string $fecha, string $hora): bool {
+        require_once __DIR__ . '/SolicitudHorarioModel.php';
+        if (SolicitudHorarioModel::enAusencia($medicoId, $fecha)) return false;
         $ts = strtotime($fecha);
         if ($ts === false) return false;
         $dia = (int)date('N', $ts);

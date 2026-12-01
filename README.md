@@ -13,8 +13,8 @@ Aplicación web desarrollada con **PHP** y **MySQL** para la gestión de citas m
 - [Requisitos previos](#requisitos-previos)
 - [Instalación](#instalación)
 - [Credenciales de prueba](#credenciales-de-prueba)
+- [Procedimientos almacenados y triggers](#procedimientos-almacenados-y-triggers)
 - [Chatbot con IA (opcional)](#chatbot-con-ia-opcional)
-- [Pruebas unitarias](#pruebas-unitarias)
 - [Estructura relevante del proyecto](#estructura-relevante-del-proyecto)
 - [Integrantes](#integrantes)
 
@@ -28,8 +28,9 @@ Aplicación web desarrollada con **PHP** y **MySQL** para la gestión de citas m
 - Botón **Volver** propio del sitio en todos los paneles: recuerda las últimas páginas visitadas y regresa a la anterior sin usar el botón del navegador.
 - **Reportes clínicos del médico** con filtros por rango de fechas y por paciente, y exportación a PDF.
 - **Reporte de fichas de recepción** con filtros por nombre o CI, médico, rango de fechas y tipo de paciente (nuevo o antiguo). El PDF respeta los filtros y solo se abre con sesión de recepcionista.
-- Base de datos normalizada (3FN) con 17 tablas, llaves foráneas y datos de prueba listos para usar.
+- Base de datos normalizada (3FN) con 21 tablas, llaves foráneas y datos de prueba listos para usar.
 - Contraseñas almacenadas cifradas con `password_hash`.
+- **Procedimientos almacenados**, **triggers de auditoría** y **triggers de optimización** en la base de datos, con un **módulo de Auditoría** exclusivo del administrador (ver [Procedimientos almacenados y triggers](#procedimientos-almacenados-y-triggers)).
 - Chatbot con IA local (opcional) mediante Ollama.
 
 ## Tecnologías
@@ -138,13 +139,19 @@ Abre el **Panel de Control de XAMPP** (`C:\xampp\xampp-control.exe`) como admini
 ### 4. Crear la base de datos
 
 1. Abre [http://localhost/phpmyadmin/](http://localhost/phpmyadmin/) en el navegador.
-2. Ve a la pestaña **Importar** y selecciona el archivo:
+2. Ve a la pestaña **Importar** (sin seleccionar ninguna base) y carga un solo archivo:
 
    ```
-   proyecto_smartcare/database/cns_sistema_v2.sql
+   proyecto_smartcare/database/cns_sistema_v2_completo.sql
    ```
 
-Este archivo crea la base de datos `cns_sistema_v2` y carga los datos de prueba necesarios.
+   Este archivo recrea la base `cns_sistema_v2` con tablas, vistas y datos de prueba, y además instala
+   `auditoria`, `resumen_medico`, los 11 procedimientos almacenados y los 16 triggers.
+   Al terminar muestra una fila de verificación: **2 tablas, 11 procedimientos, 16 triggers**.
+
+   > Borra y vuelve a crear la base: los datos cargados después del volcado original se pierden.
+
+   (Los archivos `cns_sistema_v2.sql` y `procedimientos_triggers.sql` quedan como respaldo por separado.)
 
 ### 5. Verificar la conexión
 
@@ -177,6 +184,40 @@ Inicia sesión con cada cuenta para comprobar los distintos paneles y sus funcio
 
 > Estas credenciales son solo para pruebas en entorno local.
 
+## Procedimientos almacenados y triggers
+
+Archivo: `database/procedimientos_triggers.sql` (importar después de `cns_sistema_v2.sql`).
+
+**Procedimientos almacenados (11)**
+
+| Procedimiento | Qué hace | Dónde se usa |
+|---|---|---|
+| `sp_agendar_cita` | Valida, libera horarios cancelados e inserta la cita (transacción) | Paciente y Recepción: agendar cita |
+| `sp_cancelar_cita` | Cancela una cita dentro de la ventana permitida | Paciente: Mis citas |
+| `sp_cambiar_estado_cita` | Cambia el estado de una cita | Recepción |
+| `sp_registrar_usuario` | Crea usuario + perfil por rol en una transacción | Registro de pacientes y alta de usuarios |
+| `sp_cambiar_estado_usuario` | Activa/desactiva una cuenta | Admin: Usuarios |
+| `sp_reporte_citas` | Reporte con filtros de fechas, médico y estado | Admin: Procedimientos y Triggers |
+| `sp_resumen_sistema` | Indicadores generales en una fila | Admin: Procedimientos y Triggers |
+| `sp_listar_auditoria` | Consulta la bitácora con filtros | Admin: Auditoría |
+| `sp_reconstruir_resumen_medico` | Recalcula el resumen por médico | Admin: Optimización |
+| `sp_registrar_auditoria` | (interno) escribe un evento en la bitácora | Triggers de auditoría |
+| `sp_ajustar_resumen_medico` | (interno) suma/resta una cita al contador del médico | Triggers de optimización |
+
+**Triggers de auditoría (12)** — `trg_<tabla>_aud_insert|update|delete` sobre `usuario`, `cita`, `historial` y `receta`. Registran en `auditoria` quién (usuario de la aplicación), desde qué IP, cuándo y los valores antes/después. La contraseña nunca se guarda. El usuario y la IP llegan a MySQL mediante las variables de sesión `@app_usuario_id` y `@app_ip`, que fija `config/conexion.php`.
+
+**Triggers de optimización (4)** — `trg_cita_opt_insert|update|delete` y `trg_medico_opt_insert` mantienen la tabla `resumen_medico` (totales de citas por médico y estado) para no recorrer ni agrupar toda la tabla `cita` en cada consulta. Se añadieron además los índices `idx_cita_paciente_estado`, `idx_cita_estado_fecha` e `idx_usuario_rol_estado`.
+
+**Módulos del administrador** (menú lateral, solo rol administrador):
+
+| Módulo | Ruta | Muestra |
+|---|---|---|
+| Auditoría | `index.php?controller=admin&action=auditoria` | Bitácora con filtros por tabla, operación, usuario y fechas, y detalle de campos cambiados |
+| Procedimientos y Triggers | `index.php?controller=admin&action=procedimientos` | Reporte y resumen vía `CALL sp_...`, y catálogo de procedimientos y triggers existentes en el gestor |
+| Optimización | `index.php?controller=admin&action=optimizacion` | Resumen mantenido por triggers, verificación de consistencia, botón Recalcular, prueba de rendimiento con `EXPLAIN` e índices |
+
+---
+
 ## Chatbot con IA (opcional)
 
 1. Instala [Ollama](https://ollama.com/) para Windows con el instalador `OllamaSetup.exe`.
@@ -194,15 +235,19 @@ Inicia sesión con cada cuenta para comprobar los distintos paneles y sus funcio
 
 > **Nota:** el resto del sistema funciona con normalidad sin instalar ni configurar el chatbot.
 
-## Pruebas unitarias
+## Recuperación de contraseña por correo
 
-Con el proyecto dentro de `C:\xampp\htdocs\proyecto_smartcare`, abre una terminal en esa carpeta y ejecuta:
+En el login aparece el enlace **¿Olvidaste tu contraseña?**. El flujo tiene 3 pasos: (1) el usuario escribe su correo, (2) recibe un código de 6 dígitos y lo ingresa, (3) elige una nueva contraseña. El código vence a los 10 minutos, sirve una sola vez, se bloquea tras 5 intentos fallidos y se guarda solo como hash. Se puede pedir un código nuevo cada 60 segundos (máximo 5 por hora).
 
-```bash
-C:\xampp\php\php.exe pruebas_unitarias/ejecutar.php
-```
+**1. Tabla en la base de datos.** Ejecuta `database/migracion_recuperacion_clave.sql` en phpMyAdmin (si no lo haces, el sistema crea la tabla `recuperacion_clave` solo la primera vez que se use).
 
-Funciones evaluadas: `HistorialModel::separarLista`, `MedicoModel::generarHoras`, `ReporteRecepcionModel::filtrosDesdeGet`, `ChatbotController::detectarIntent` y `ChatbotController::limpiarRespuesta`.
+**2. Envío del correo.** Por defecto está en modo `simulado`: no envía nada y deja el correo (con el código) en `storage/correo.log`, útil para probar sin configurar. Para enviar correos reales:
+
+1. Copia `config/correo.local.example.php` como `config/correo.local.php` (está en `.gitignore`, no se sube a GitHub).
+2. Completa `usuario`, `clave` y `remitente`. Con Gmail necesitas la verificación en 2 pasos y una *contraseña de aplicación* (https://myaccount.google.com/apppasswords).
+3. Si XAMPP en Windows muestra un error de certificado SSL, agrega `'verificar_ssl' => false` solo mientras pruebas.
+
+Los intentos de envío (enviado o con error) quedan registrados en `storage/correo.log`.
 
 ## Estructura relevante del proyecto
 
@@ -213,10 +258,10 @@ proyecto_smartcare/
 │   └── conexion.php
 ├── controllers/
 ├── database/
-│   └── cns_sistema_v2.sql
+│   ├── cns_sistema_v2.sql
+│   └── procedimientos_triggers.sql
 ├── models/
 ├── public/
-├── pruebas_unitarias/
 ├── views/
 │   ├── admin/
 │   ├── auth/
@@ -233,10 +278,9 @@ proyecto_smartcare/
 | `assets/` | CSS, JavaScript e imágenes (fotos de perfil) |
 | `config/` | Conexión a la base de datos |
 | `controllers/` | Lógica de cada rol (Auth, Paciente, Medico, Admin, Helper, Chatbot) |
-| `database/` | Script de la base de datos y datos de prueba |
-| `models/` | Acceso a datos (Usuario, Cita, Historial, Reportes) |
+| `database/` | Script de la base de datos y datos de prueba, y procedimientos almacenados + triggers |
+| `models/` | Acceso a datos (Usuario, Cita, Historial, Reportes, Auditoría, Procedimientos, Optimización) |
 | `public/` | Punto de entrada: enrutador y Login |
-| `pruebas_unitarias/` | Pruebas de funciones de modelos y controladores |
 | `views/` | Vistas por rol: administrador, autenticación, recepcionista, médico y paciente |
 
 ## Integrantes

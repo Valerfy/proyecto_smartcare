@@ -34,6 +34,12 @@ class PacienteController {
 
         if (!$medicoId || !$fecha || !$hora) {
             $error = 'Faltan datos para agendar la cita.';
+        } elseif (($errMotivo = Validador::textoClinico($motivo, 'Motivo', 3, 255)) !== null) {
+            $error = $errMotivo;
+        } elseif (!CitaModel::horaValida((string)$hora)) {
+            $error = 'La hora seleccionada no es válida.';
+        } elseif (($errFecha = CitaModel::validarFecha((string)$fecha)) !== null) {
+            $error = $errFecha;
         } elseif (!MedicoModel::atiendeEn($medicoId, $fecha, $hora)) {
             $error = 'El médico no atiende en ese día u horario. Por favor elige otro.';
         } elseif ($fecha . ' ' . substr($hora, 0, 5) < date('Y-m-d H:i')) {
@@ -48,14 +54,22 @@ class PacienteController {
                 UsuarioModel::crearNotificacion(
                     $uid,
                     'Cita agendada',
-                    'Tu cita fue registrada correctamente. Te esperamos puntualmente.',
+                    'Tu cita fue registrada para el ' . date('d/m/Y', strtotime($fecha)) . ' a las ' . substr($hora, 0, 5) . '. Te esperamos puntualmente.',
                     'exito',
                     $citaId
                 );
                 header('Location: index.php?controller=paciente&action=misCitas&msg=cita_agendada');
                 exit();
             }
-            $error = 'No se pudo registrar la cita. Es posible que el horario acabe de ser tomado; intenta con otro.';
+            switch (CitaModel::$ultimoResultado) {
+                case 'medico_ocupado':    $error = 'Ese horario ya está ocupado. Por favor elige otro.'; break;
+                case 'paciente_ocupado':  $error = 'Ya tienes otra cita a esa misma fecha y hora.'; break;
+                case 'paciente_invalido': $error = 'Tu cuenta no tiene perfil de paciente. Contacta a recepción.'; break;
+                case 'medico_invalido':   $error = 'El médico seleccionado ya no está disponible.'; break;
+                default:
+                    $error = 'No se pudo registrar la cita (' . CitaModel::$ultimoResultado . ')'
+                           . (CitaModel::$ultimoDetalle !== '' ? ': ' . CitaModel::$ultimoDetalle : '') . '.';
+            }
         }
     }
 
@@ -126,32 +140,58 @@ class PacienteController {
         $usuario    = UsuarioModel::findById($uid);
         $fotoPerfil = self::fotoUrl($usuario['foto'] ?? '', $uid);
         $mensaje    = '';
+        $errores    = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $nombre      = trim($_POST['nombre']    ?? '');
-            $apellido    = trim($_POST['apellido']  ?? '');
+            $ap_paterno  = preg_replace('/\s+/', ' ', trim($_POST['ap_paterno'] ?? ''));
+            $ap_materno  = preg_replace('/\s+/', ' ', trim($_POST['ap_materno'] ?? ''));
             $telefono    = trim($_POST['telefono']  ?? '');
             $fecha_nac   = $_POST['fecha_nac']      ?? '';
-            $direccion   = trim($_POST['direccion'] ?? '');
-            $foto_nombre = $usuario['foto'] ?? null;
-            if (!empty($_FILES['foto']['name']) && $_FILES['foto']['error'] === UPLOAD_ERR_OK) {
-                $ruta = __DIR__ . '/../assets/img/';
-                if (!is_dir($ruta)) mkdir($ruta, 0755, true);
-                $ext         = pathinfo($_FILES['foto']['name'], PATHINFO_EXTENSION);
-                $foto_nombre = 'perfil_' . time() . '_' . rand(1000, 9999) . '.' . $ext;
-                move_uploaded_file($_FILES['foto']['tmp_name'], $ruta . $foto_nombre);
+            $direccion   = preg_replace('/\s+/', ' ', trim($_POST['direccion'] ?? ''));
+
+            $errores = array_filter([
+                Validador::nombre($nombre, 'Nombre'),
+                Validador::nombre($ap_paterno, 'Apellido paterno'),
+                Validador::apellidoOpcional($ap_materno, 'Apellido materno'),
+                Validador::telefono($telefono),
+                Validador::fechaNacimiento((string)$fecha_nac),
+                Validador::direccion($direccion),
+            ]);
+
+            // La foto se valida por su CONTENIDO real (no por el nombre que traiga)
+            $mimes   = ['image/jpeg' => 'jpg', 'image/png' => 'png'];
+            $extFoto = null;
+            if (!empty($_FILES['foto']['name'])) {
+                $info = ($_FILES['foto']['error'] === UPLOAD_ERR_OK) ? @getimagesize($_FILES['foto']['tmp_name']) : false;
+                if (!$info || !isset($mimes[$info['mime']]))        $errores[] = 'La foto debe ser JPG o PNG.';
+                elseif ($_FILES['foto']['size'] > 2 * 1024 * 1024)  $errores[] = 'La foto no debe superar 2 MB.';
+                else                                                $extFoto = $mimes[$info['mime']];
             }
-            UsuarioModel::actualizarPaciente(
-                $uid, $nombre, $apellido,
-                $usuario['ci'], $fecha_nac, $telefono, $direccion
-            );
-            if ($foto_nombre !== ($usuario['foto'] ?? null)) {
-                UsuarioModel::actualizarFoto($uid, $foto_nombre);
+
+            if (!$errores) {
+                $foto_nombre = $usuario['foto'] ?? null;
+                if ($extFoto) {
+                    $ruta = __DIR__ . '/../assets/img/';
+                    if (!is_dir($ruta)) mkdir($ruta, 0755, true);
+                    $foto_nombre = 'perfil_' . bin2hex(random_bytes(8)) . '.' . $extFoto;
+                    move_uploaded_file($_FILES['foto']['tmp_name'], $ruta . $foto_nombre);
+                }
+                UsuarioModel::actualizarPaciente(
+                    $uid, $nombre, $ap_paterno, $ap_materno,
+                    $usuario['ci'], $fecha_nac, $telefono, $direccion
+                );
+                if ($foto_nombre !== ($usuario['foto'] ?? null)) {
+                    UsuarioModel::actualizarFoto($uid, $foto_nombre);
+                }
+                $_SESSION['nombre']   = $nombre;
+                $_SESSION['apellido'] = trim($ap_paterno . ' ' . $ap_materno);
+                $mensaje    = 'Perfil actualizado correctamente.';
+                $usuario    = UsuarioModel::findById($uid);
+                $fotoPerfil = self::fotoUrl($usuario['foto'] ?? '', $uid);
+            } else {
+                // se muestran los datos que el paciente escribió, no los viejos
+                $usuario = array_merge($usuario, compact('nombre', 'ap_paterno', 'ap_materno', 'telefono', 'fecha_nac', 'direccion'));
             }
-            $_SESSION['nombre']   = $nombre;
-            $_SESSION['apellido'] = $apellido;
-            $mensaje    = 'Perfil actualizado correctamente.';
-            $usuario    = UsuarioModel::findById($uid);
-            $fotoPerfil = self::fotoUrl($usuario['foto'] ?? '', $uid);
         }
         $userData = $usuario;
         require_once __DIR__ . '/../views/paciente/mi-perfil.php';

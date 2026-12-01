@@ -22,6 +22,9 @@
         </nav>
         <?php include __DIR__ . '/../components/volver.php'; ?>
 
+        <?php if (!empty($mensajeError)): ?>
+        <div class="alert alert-danger mx-0"><?= htmlspecialchars($mensajeError) ?></div>
+        <?php endif; ?>
         <?php if ($mensaje): ?>
         <div class="alert alert-success alert-dismissible fade show mx-0" role="alert">
             <i class="bi bi-check-circle me-2"></i> <?= htmlspecialchars($mensaje) ?>
@@ -76,11 +79,11 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small text-muted">Teléfono <span class="text-primary">(editable)</span></label>
-                                <input type="tel" name="telefono" class="form-control" value="<?= htmlspecialchars($datos['telefono'] ?? '') ?>">
+                                <input type="tel" name="telefono" class="form-control" required maxlength="8" pattern="[67][0-9]{7}" inputmode="numeric" title="8 dígitos, empieza con 6 o 7" value="<?= htmlspecialchars($datos['telefono'] ?? '') ?>">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small text-muted">Dirección <span class="text-primary">(editable)</span></label>
-                                <input type="text" name="direccion" class="form-control" value="<?= htmlspecialchars($datos['direccion'] ?? '') ?>">
+                                <input type="text" name="direccion" class="form-control" required minlength="10" maxlength="150" value="<?= htmlspecialchars($datos['direccion'] ?? '') ?>">
                             </div>
                         </div>
 

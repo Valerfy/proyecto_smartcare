@@ -51,7 +51,7 @@ INSERT INTO `administrador` (`usuario_id`) VALUES
 CREATE TABLE `antecedente` (
   `id` int(10) UNSIGNED NOT NULL,
   `paciente_id` int(10) UNSIGNED NOT NULL,
-  `tipo` enum('enfermedad','alergia') NOT NULL,
+  `tipo_antecedente_id` tinyint(3) UNSIGNED NOT NULL,
   `descripcion` varchar(200) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -59,9 +59,9 @@ CREATE TABLE `antecedente` (
 -- Volcado de datos para la tabla `antecedente`
 --
 
-INSERT INTO `antecedente` (`id`, `paciente_id`, `tipo`, `descripcion`) VALUES
-(1, 37, 'enfermedad', 'dsdas'),
-(2, 37, 'alergia', 'dsad');
+INSERT INTO `antecedente` (`id`, `paciente_id`, `tipo_antecedente_id`, `descripcion`) VALUES
+(1, 37, 1, 'dsdas'),
+(2, 37, 2, 'dsad');
 
 -- --------------------------------------------------------
 
@@ -138,8 +138,9 @@ INSERT INTO `empresa` (`id`, `nombre`) VALUES
 CREATE TABLE `especialidad` (
   `id` tinyint(3) UNSIGNED NOT NULL,
   `nombre` varchar(60) NOT NULL,
-  `costo_consulta` decimal(8,2) NOT NULL DEFAULT 0.00
-) ;
+  `costo_consulta` decimal(8,2) NOT NULL DEFAULT 0.00,
+  CONSTRAINT `chk_especialidad_costo` CHECK (`costo_consulta` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Volcado de datos para la tabla `especialidad`
@@ -186,26 +187,28 @@ CREATE TABLE `historial` (
   `cita_id` int(10) UNSIGNED NOT NULL,
   `diagnostico` text DEFAULT NULL,
   `observacion` text DEFAULT NULL,
-  `presion_arterial` varchar(20) DEFAULT NULL,
+  `presion_sistolica` smallint(5) UNSIGNED DEFAULT NULL,
+  `presion_diastolica` smallint(5) UNSIGNED DEFAULT NULL,
   `peso` decimal(5,2) DEFAULT NULL,
   `talla` decimal(4,2) DEFAULT NULL,
-  `creado_en` timestamp NOT NULL DEFAULT current_timestamp()
-) ;
+  `creado_en` timestamp NOT NULL DEFAULT current_timestamp(),
+  CONSTRAINT `chk_historial_presion` CHECK ((`presion_sistolica` is null) = (`presion_diastolica` is null))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Volcado de datos para la tabla `historial`
 --
 
-INSERT INTO `historial` (`id`, `cita_id`, `diagnostico`, `observacion`, `presion_arterial`, `peso`, `talla`, `creado_en`) VALUES
-(1, 1, 'Paciente sano. Sin hallazgos relevantes.', 'Se recomienda control anual y mantener actividad física.', NULL, NULL, NULL, '2026-10-05 02:48:26'),
-(2, 2, 'Infección respiratoria aguda.', 'Reposo, hidratación y paracetamol según indicación. Control en una semana.', NULL, NULL, NULL, '2026-10-05 02:48:26'),
-(3, 3, 'Angina de esfuerzo en estudio.', 'Se solicita electrocardiograma y ecocardiograma. Evitar esfuerzos intensos.', NULL, NULL, NULL, '2026-10-05 02:48:26'),
-(4, 4, 'Embarazo de 20 semanas, evolución normal.', 'Continuar con ácido fólico y hierro. Próximo control en 4 semanas.', NULL, NULL, NULL, '2026-10-05 02:48:26'),
-(5, 6, 'Gonartrosis leve de rodilla derecha.', 'Fisioterapia y antiinflamatorios. Solicitar radiografía de control.', NULL, NULL, NULL, '2026-10-05 02:48:26'),
-(6, 7, 'Gastritis aguda.', 'Dieta blanda, protector gástrico. Control en 3 semanas.', NULL, NULL, NULL, '2026-10-05 02:48:26'),
-(7, 8, 'Hipertensión arterial controlada.', 'Mantener tratamiento actual. Dieta baja en sal.', NULL, NULL, NULL, '2026-10-05 02:48:26'),
-(8, 10, 'Control ginecológico normal.', 'Se realiza Papanicolaou. Resultados en 15 días.', NULL, NULL, NULL, '2026-10-05 02:48:26'),
-(9, 22, 'dsad', 'asdda', '3424', 32.00, 2.40, '2026-10-19 03:01:17');
+INSERT INTO `historial` (`id`, `cita_id`, `diagnostico`, `observacion`, `presion_sistolica`, `presion_diastolica`, `peso`, `talla`, `creado_en`) VALUES
+(1, 1, 'Paciente sano. Sin hallazgos relevantes.', 'Se recomienda control anual y mantener actividad física.', NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
+(2, 2, 'Infección respiratoria aguda.', 'Reposo, hidratación y paracetamol según indicación. Control en una semana.', NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
+(3, 3, 'Angina de esfuerzo en estudio.', 'Se solicita electrocardiograma y ecocardiograma. Evitar esfuerzos intensos.', NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
+(4, 4, 'Embarazo de 20 semanas, evolución normal.', 'Continuar con ácido fólico y hierro. Próximo control en 4 semanas.', NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
+(5, 6, 'Gonartrosis leve de rodilla derecha.', 'Fisioterapia y antiinflamatorios. Solicitar radiografía de control.', NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
+(6, 7, 'Gastritis aguda.', 'Dieta blanda, protector gástrico. Control en 3 semanas.', NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
+(7, 8, 'Hipertensión arterial controlada.', 'Mantener tratamiento actual. Dieta baja en sal.', NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
+(8, 10, 'Control ginecológico normal.', 'Se realiza Papanicolaou. Resultados en 15 días.', NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
+(9, 22, 'dsad', 'asdda', NULL, NULL, 32.00, 2.40, '2026-10-19 03:01:17');
 
 -- --------------------------------------------------------
 
@@ -218,8 +221,10 @@ CREATE TABLE `horario_medico` (
   `medico_id` int(10) UNSIGNED NOT NULL,
   `dia_semana` tinyint(3) UNSIGNED NOT NULL,
   `hora_inicio` time NOT NULL,
-  `hora_fin` time NOT NULL
-) ;
+  `hora_fin` time NOT NULL,
+  CONSTRAINT `chk_horario_dia` CHECK (`dia_semana` between 1 and 7),
+  CONSTRAINT `chk_horario_rango` CHECK (`hora_fin` > `hora_inicio`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Volcado de datos para la tabla `horario_medico`
@@ -287,6 +292,24 @@ INSERT INTO `horario_medico` (`id`, `medico_id`, `dia_semana`, `hora_inicio`, `h
 (59, 55, 2, '08:00:00', '12:00:00'),
 (60, 55, 4, '08:00:00', '12:00:00'),
 (61, 55, 5, '14:00:00', '18:00:00');
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `medicamento`
+--
+
+CREATE TABLE `medicamento` (
+  `id` int(10) UNSIGNED NOT NULL,
+  `nombre` varchar(150) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `medicamento`
+--
+
+INSERT INTO `medicamento` (`id`, `nombre`) VALUES
+(1, 'dsad');
 
 -- --------------------------------------------------------
 
@@ -370,37 +393,64 @@ INSERT INTO `notificacion` (`id`, `paciente_id`, `cita_id`, `tipo_notificacion_i
 -- --------------------------------------------------------
 
 --
+-- Estructura de tabla para la tabla `ocupacion`
+--
+
+CREATE TABLE `ocupacion` (
+  `id` smallint(5) UNSIGNED NOT NULL,
+  `nombre` varchar(100) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `ocupacion`
+--
+
+INSERT INTO `ocupacion` (`id`, `nombre`) VALUES
+(1, 'Contador'),
+(2, 'Docente'),
+(3, 'Comerciante'),
+(4, 'Abogada'),
+(5, 'Albañil'),
+(6, 'Enfermera'),
+(7, 'Ingeniero'),
+(8, 'Estudiante'),
+(9, 'Jubilado'),
+(10, 'Empleado');
+
+-- --------------------------------------------------------
+
+--
 -- Estructura de tabla para la tabla `paciente`
 --
 
 CREATE TABLE `paciente` (
   `usuario_id` int(10) UNSIGNED NOT NULL,
-  `tipo_sangre` varchar(3) DEFAULT NULL,
-  `ocupacion` varchar(100) DEFAULT NULL
-) ;
+  `tipo_sangre_id` tinyint(3) UNSIGNED DEFAULT NULL,
+  `ocupacion_id` smallint(5) UNSIGNED DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Volcado de datos para la tabla `paciente`
 --
 
-INSERT INTO `paciente` (`usuario_id`, `tipo_sangre`, `ocupacion`) VALUES
-(9, NULL, 'Contador'),
-(10, NULL, 'Docente'),
-(11, NULL, 'Comerciante'),
-(12, NULL, 'Abogada'),
-(13, NULL, 'Albañil'),
-(14, NULL, 'Enfermera'),
-(15, NULL, 'Ingeniero'),
-(16, NULL, 'Estudiante'),
-(17, NULL, 'Jubilado'),
-(18, NULL, 'Estudiante'),
+INSERT INTO `paciente` (`usuario_id`, `tipo_sangre_id`, `ocupacion_id`) VALUES
+(9, NULL, 1),
+(10, NULL, 2),
+(11, NULL, 3),
+(12, NULL, 4),
+(13, NULL, 5),
+(14, NULL, 6),
+(15, NULL, 7),
+(16, NULL, 8),
+(17, NULL, 9),
+(18, NULL, 8),
 (19, NULL, NULL),
 (20, NULL, NULL),
-(33, NULL, 'Empleado'),
-(34, NULL, 'Docente'),
-(35, NULL, 'Estudiante'),
-(36, NULL, 'Comerciante'),
-(37, 'A+', 'Estudiante');
+(33, NULL, 10),
+(34, NULL, 2),
+(35, NULL, 8),
+(36, NULL, 3),
+(37, 1, 8);
 
 -- --------------------------------------------------------
 
@@ -433,15 +483,15 @@ INSERT INTO `recepcionista` (`usuario_id`) VALUES
 CREATE TABLE `receta` (
   `id` int(10) UNSIGNED NOT NULL,
   `historial_id` int(10) UNSIGNED NOT NULL,
-  `medicamento` varchar(150) NOT NULL
+  `medicamento_id` int(10) UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Volcado de datos para la tabla `receta`
 --
 
-INSERT INTO `receta` (`id`, `historial_id`, `medicamento`) VALUES
-(1, 9, 'dsad');
+INSERT INTO `receta` (`id`, `historial_id`, `medicamento_id`) VALUES
+(1, 9, 1);
 
 -- --------------------------------------------------------
 
@@ -494,6 +544,25 @@ INSERT INTO `seguro` (`id`, `paciente_id`, `empresa_id`, `nro_asegurado`, `activ
 -- --------------------------------------------------------
 
 --
+-- Estructura de tabla para la tabla `tipo_antecedente`
+--
+
+CREATE TABLE `tipo_antecedente` (
+  `id` tinyint(3) UNSIGNED NOT NULL,
+  `nombre` varchar(20) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `tipo_antecedente`
+--
+
+INSERT INTO `tipo_antecedente` (`id`, `nombre`) VALUES
+(1, 'enfermedad'),
+(2, 'alergia');
+
+-- --------------------------------------------------------
+
+--
 -- Estructura de tabla para la tabla `tipo_notificacion`
 --
 
@@ -511,6 +580,31 @@ INSERT INTO `tipo_notificacion` (`id`, `nombre`) VALUES
 (2, 'exito'),
 (1, 'info'),
 (4, 'peligro');
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `tipo_sangre`
+--
+
+CREATE TABLE `tipo_sangre` (
+  `id` tinyint(3) UNSIGNED NOT NULL,
+  `nombre` varchar(3) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `tipo_sangre`
+--
+
+INSERT INTO `tipo_sangre` (`id`, `nombre`) VALUES
+(1, 'A+'),
+(2, 'A-'),
+(3, 'B+'),
+(4, 'B-'),
+(5, 'AB+'),
+(6, 'AB-'),
+(7, 'O+'),
+(8, 'O-');
 
 -- --------------------------------------------------------
 
@@ -843,7 +937,7 @@ CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW 
 --
 DROP TABLE IF EXISTS `vw_antecedentes_paciente`;
 
-CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `vw_antecedentes_paciente`  AS SELECT `u`.`id` AS `paciente_id`, `u`.`ci` AS `ci`, concat(`u`.`nombre`,' ',`u`.`apellido`) AS `paciente`, `pa`.`tipo_sangre` AS `tipo_sangre`, group_concat(case when `a`.`tipo` = 'enfermedad' then `a`.`descripcion` end separator '; ') AS `enfermedades`, group_concat(case when `a`.`tipo` = 'alergia' then `a`.`descripcion` end separator '; ') AS `alergias` FROM ((`paciente` `pa` join `usuario` `u` on(`u`.`id` = `pa`.`usuario_id`)) left join `antecedente` `a` on(`a`.`paciente_id` = `pa`.`usuario_id`)) GROUP BY `u`.`id`, `u`.`ci`, `u`.`nombre`, `u`.`apellido`, `pa`.`tipo_sangre` ORDER BY `u`.`apellido` ASC, `u`.`nombre` ASC ;
+CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `vw_antecedentes_paciente`  AS SELECT `u`.`id` AS `paciente_id`, `u`.`ci` AS `ci`, concat(`u`.`nombre`,' ',`u`.`apellido`) AS `paciente`, `ts`.`nombre` AS `tipo_sangre`, group_concat(case when `ta`.`nombre` = 'enfermedad' then `a`.`descripcion` end separator '; ') AS `enfermedades`, group_concat(case when `ta`.`nombre` = 'alergia' then `a`.`descripcion` end separator '; ') AS `alergias` FROM `paciente` `pa` join `usuario` `u` on(`u`.`id` = `pa`.`usuario_id`) left join `tipo_sangre` `ts` on(`ts`.`id` = `pa`.`tipo_sangre_id`) left join `antecedente` `a` on(`a`.`paciente_id` = `pa`.`usuario_id`) left join `tipo_antecedente` `ta` on(`ta`.`id` = `a`.`tipo_antecedente_id`) GROUP BY `u`.`id`, `u`.`ci`, `u`.`nombre`, `u`.`apellido`, `ts`.`nombre` ORDER BY `u`.`apellido` ASC, `u`.`nombre` ASC ;
 
 -- --------------------------------------------------------
 
@@ -879,7 +973,7 @@ CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW 
 --
 DROP TABLE IF EXISTS `vw_historial_clinico`;
 
-CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `vw_historial_clinico`  AS SELECT `h`.`id` AS `historial_id`, `c`.`id` AS `cita_id`, `c`.`fecha` AS `fecha`, concat(`up`.`nombre`,' ',`up`.`apellido`) AS `paciente`, concat(`um`.`nombre`,' ',`um`.`apellido`) AS `medico`, `e`.`nombre` AS `especialidad`, `h`.`diagnostico` AS `diagnostico`, `h`.`observacion` AS `observacion`, `h`.`presion_arterial` AS `presion_arterial`, `h`.`peso` AS `peso`, `h`.`talla` AS `talla`, CASE WHEN `h`.`peso` is not null AND `h`.`talla` is not null THEN round(`h`.`peso` / (`h`.`talla` * `h`.`talla`),1) END AS `imc`, (select count(0) from `receta` `r` where `r`.`historial_id` = `h`.`id`) AS `num_medicamentos` FROM (((((`historial` `h` join `cita` `c` on(`c`.`id` = `h`.`cita_id`)) join `usuario` `up` on(`up`.`id` = `c`.`paciente_id`)) join `usuario` `um` on(`um`.`id` = `c`.`medico_id`)) join `medico` `m` on(`m`.`usuario_id` = `c`.`medico_id`)) join `especialidad` `e` on(`e`.`id` = `m`.`especialidad_id`)) ORDER BY `c`.`fecha` DESC ;
+CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `vw_historial_clinico`  AS SELECT `h`.`id` AS `historial_id`, `c`.`id` AS `cita_id`, `c`.`fecha` AS `fecha`, concat(`up`.`nombre`,' ',`up`.`apellido`) AS `paciente`, concat(`um`.`nombre`,' ',`um`.`apellido`) AS `medico`, `e`.`nombre` AS `especialidad`, `h`.`diagnostico` AS `diagnostico`, `h`.`observacion` AS `observacion`, CASE WHEN `h`.`presion_sistolica` is not null AND `h`.`presion_diastolica` is not null THEN concat(`h`.`presion_sistolica`,'/',`h`.`presion_diastolica`) END AS `presion_arterial`, `h`.`peso` AS `peso`, `h`.`talla` AS `talla`, CASE WHEN `h`.`peso` is not null AND `h`.`talla` is not null THEN round(`h`.`peso` / (`h`.`talla` * `h`.`talla`),1) END AS `imc`, (select count(0) from `receta` `r` where `r`.`historial_id` = `h`.`id`) AS `num_medicamentos` FROM (((((`historial` `h` join `cita` `c` on(`c`.`id` = `h`.`cita_id`)) join `usuario` `up` on(`up`.`id` = `c`.`paciente_id`)) join `usuario` `um` on(`um`.`id` = `c`.`medico_id`)) join `medico` `m` on(`m`.`usuario_id` = `c`.`medico_id`)) join `especialidad` `e` on(`e`.`id` = `m`.`especialidad_id`)) ORDER BY `c`.`fecha` DESC ;
 
 -- --------------------------------------------------------
 
@@ -915,7 +1009,7 @@ CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW 
 --
 DROP TABLE IF EXISTS `vw_paciente_perfil`;
 
-CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `vw_paciente_perfil`  AS SELECT `u`.`id` AS `paciente_id`, `u`.`ci` AS `ci`, concat(`u`.`nombre`,' ',`u`.`apellido`) AS `paciente`, `u`.`fecha_nac` AS `fecha_nac`, timestampdiff(YEAR,`u`.`fecha_nac`,curdate()) AS `edad`, `u`.`telefono` AS `telefono`, `pa`.`tipo_sangre` AS `tipo_sangre`, `pa`.`ocupacion` AS `ocupacion`, coalesce(`emp`.`nombre`,'Sin seguro') AS `empresa_seguro`, `s`.`nro_asegurado` AS `nro_asegurado`, CASE WHEN `s`.`id` is null THEN 'Sin seguro' WHEN `s`.`activo` = 1 THEN 'Activo' ELSE 'Inactivo' END AS `estado_seguro` FROM (((`paciente` `pa` join `usuario` `u` on(`u`.`id` = `pa`.`usuario_id`)) left join `seguro` `s` on(`s`.`paciente_id` = `pa`.`usuario_id`)) left join `empresa` `emp` on(`emp`.`id` = `s`.`empresa_id`)) ORDER BY `u`.`apellido` ASC, `u`.`nombre` ASC ;
+CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `vw_paciente_perfil`  AS SELECT `u`.`id` AS `paciente_id`, `u`.`ci` AS `ci`, concat(`u`.`nombre`,' ',`u`.`apellido`) AS `paciente`, `u`.`fecha_nac` AS `fecha_nac`, timestampdiff(YEAR,`u`.`fecha_nac`,curdate()) AS `edad`, `u`.`telefono` AS `telefono`, `ts`.`nombre` AS `tipo_sangre`, `oc`.`nombre` AS `ocupacion`, coalesce(`emp`.`nombre`,'Sin seguro') AS `empresa_seguro`, `s`.`nro_asegurado` AS `nro_asegurado`, CASE WHEN `s`.`id` is null THEN 'Sin seguro' WHEN `s`.`activo` = 1 THEN 'Activo' ELSE 'Inactivo' END AS `estado_seguro` FROM `paciente` `pa` join `usuario` `u` on(`u`.`id` = `pa`.`usuario_id`) left join `tipo_sangre` `ts` on(`ts`.`id` = `pa`.`tipo_sangre_id`) left join `ocupacion` `oc` on(`oc`.`id` = `pa`.`ocupacion_id`) left join `seguro` `s` on(`s`.`paciente_id` = `pa`.`usuario_id`) left join `empresa` `emp` on(`emp`.`id` = `s`.`empresa_id`) ORDER BY `u`.`apellido` ASC, `u`.`nombre` ASC ;
 
 -- --------------------------------------------------------
 
@@ -933,7 +1027,7 @@ CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW 
 --
 DROP TABLE IF EXISTS `vw_usuarios_roles`;
 
-CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `vw_usuarios_roles`  AS SELECT `u`.`id` AS `id`, `u`.`rol_id` AS `rol_id`, CASE `r`.`nombre` WHEN 'administrador' THEN 'admin' ELSE `r`.`nombre` END AS `rol`, `u`.`ci` AS `ci`, `u`.`nombre` AS `nombre`, `u`.`apellido` AS `apellido`, `u`.`correo` AS `correo`, `u`.`telefono` AS `telefono`, `u`.`fecha_nac` AS `fecha_nac`, `u`.`direccion` AS `direccion`, `u`.`foto` AS `foto`, `u`.`estado` AS `estado`, `u`.`creado_en` AS `creado_en`, `m`.`usuario_id` AS `medico_id`, `m`.`matricula` AS `matricula`, `m`.`especialidad_id` AS `especialidad_id`, `e`.`nombre` AS `especialidad_nombre`, `pa`.`ocupacion` AS `ocupacion`, `pa`.`tipo_sangre` AS `tipo_sangre` FROM ((((`usuario` `u` join `rol` `r` on(`r`.`id` = `u`.`rol_id`)) left join `medico` `m` on(`m`.`usuario_id` = `u`.`id`)) left join `especialidad` `e` on(`e`.`id` = `m`.`especialidad_id`)) left join `paciente` `pa` on(`pa`.`usuario_id` = `u`.`id`)) ;
+CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `vw_usuarios_roles`  AS SELECT `u`.`id` AS `id`, `u`.`rol_id` AS `rol_id`, CASE `r`.`nombre` WHEN 'administrador' THEN 'admin' ELSE `r`.`nombre` END AS `rol`, `u`.`ci` AS `ci`, `u`.`nombre` AS `nombre`, `u`.`apellido` AS `apellido`, `u`.`correo` AS `correo`, `u`.`telefono` AS `telefono`, `u`.`fecha_nac` AS `fecha_nac`, `u`.`direccion` AS `direccion`, `u`.`foto` AS `foto`, `u`.`estado` AS `estado`, `u`.`creado_en` AS `creado_en`, `m`.`usuario_id` AS `medico_id`, `m`.`matricula` AS `matricula`, `m`.`especialidad_id` AS `especialidad_id`, `e`.`nombre` AS `especialidad_nombre`, `oc`.`nombre` AS `ocupacion`, `ts`.`nombre` AS `tipo_sangre` FROM `usuario` `u` join `rol` `r` on(`r`.`id` = `u`.`rol_id`) left join `medico` `m` on(`m`.`usuario_id` = `u`.`id`) left join `especialidad` `e` on(`e`.`id` = `m`.`especialidad_id`) left join `paciente` `pa` on(`pa`.`usuario_id` = `u`.`id`) left join `tipo_sangre` `ts` on(`ts`.`id` = `pa`.`tipo_sangre_id`) left join `ocupacion` `oc` on(`oc`.`id` = `pa`.`ocupacion_id`) ;
 
 --
 -- Índices para tablas volcadas
@@ -950,7 +1044,8 @@ ALTER TABLE `administrador`
 --
 ALTER TABLE `antecedente`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `uq_antecedente` (`paciente_id`,`tipo`,`descripcion`);
+  ADD UNIQUE KEY `uq_antecedente` (`paciente_id`,`tipo_antecedente_id`,`descripcion`),
+  ADD KEY `idx_antecedente_tipo` (`tipo_antecedente_id`);
 
 --
 -- Indices de la tabla `cita`
@@ -1019,7 +1114,9 @@ ALTER TABLE `notificacion`
 -- Indices de la tabla `paciente`
 --
 ALTER TABLE `paciente`
-  ADD PRIMARY KEY (`usuario_id`);
+  ADD PRIMARY KEY (`usuario_id`),
+  ADD KEY `idx_paciente_tipo_sangre` (`tipo_sangre_id`),
+  ADD KEY `idx_paciente_ocupacion` (`ocupacion_id`);
 
 --
 -- Indices de la tabla `recepcionista`
@@ -1032,7 +1129,8 @@ ALTER TABLE `recepcionista`
 --
 ALTER TABLE `receta`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_receta_historial` (`historial_id`);
+  ADD UNIQUE KEY `uq_receta_historial_medicamento` (`historial_id`,`medicamento_id`),
+  ADD KEY `idx_receta_medicamento` (`medicamento_id`);
 
 --
 -- Indices de la tabla `rol`
@@ -1065,6 +1163,34 @@ ALTER TABLE `usuario`
   ADD UNIQUE KEY `uq_usuario_ci` (`ci`),
   ADD UNIQUE KEY `uq_usuario_correo` (`correo`),
   ADD KEY `idx_usuario_rol` (`rol_id`);
+
+--
+-- Indices de la tabla `medicamento`
+--
+ALTER TABLE `medicamento`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_medicamento_nombre` (`nombre`);
+
+--
+-- Indices de la tabla `ocupacion`
+--
+ALTER TABLE `ocupacion`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_ocupacion_nombre` (`nombre`);
+
+--
+-- Indices de la tabla `tipo_antecedente`
+--
+ALTER TABLE `tipo_antecedente`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_tipo_antecedente_nombre` (`nombre`);
+
+--
+-- Indices de la tabla `tipo_sangre`
+--
+ALTER TABLE `tipo_sangre`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_tipo_sangre_nombre` (`nombre`);
 
 --
 -- AUTO_INCREMENT de las tablas volcadas
@@ -1149,6 +1275,30 @@ ALTER TABLE `usuario`
   MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=56;
 
 --
+-- AUTO_INCREMENT de la tabla `medicamento`
+--
+ALTER TABLE `medicamento`
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+
+--
+-- AUTO_INCREMENT de la tabla `ocupacion`
+--
+ALTER TABLE `ocupacion`
+  MODIFY `id` smallint(5) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
+
+--
+-- AUTO_INCREMENT de la tabla `tipo_antecedente`
+--
+ALTER TABLE `tipo_antecedente`
+  MODIFY `id` tinyint(3) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+
+--
+-- AUTO_INCREMENT de la tabla `tipo_sangre`
+--
+ALTER TABLE `tipo_sangre`
+  MODIFY `id` tinyint(3) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+
+--
 -- Restricciones para tablas volcadas
 --
 
@@ -1162,7 +1312,8 @@ ALTER TABLE `administrador`
 -- Filtros para la tabla `antecedente`
 --
 ALTER TABLE `antecedente`
-  ADD CONSTRAINT `fk_antecedente_paciente` FOREIGN KEY (`paciente_id`) REFERENCES `paciente` (`usuario_id`) ON DELETE CASCADE ON UPDATE CASCADE;
+  ADD CONSTRAINT `fk_antecedente_paciente` FOREIGN KEY (`paciente_id`) REFERENCES `paciente` (`usuario_id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_antecedente_tipo` FOREIGN KEY (`tipo_antecedente_id`) REFERENCES `tipo_antecedente` (`id`) ON UPDATE CASCADE;
 
 --
 -- Filtros para la tabla `cita`
@@ -1204,6 +1355,8 @@ ALTER TABLE `notificacion`
 -- Filtros para la tabla `paciente`
 --
 ALTER TABLE `paciente`
+  ADD CONSTRAINT `fk_paciente_ocupacion` FOREIGN KEY (`ocupacion_id`) REFERENCES `ocupacion` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_paciente_tipo_sangre` FOREIGN KEY (`tipo_sangre_id`) REFERENCES `tipo_sangre` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_paciente_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
@@ -1216,7 +1369,8 @@ ALTER TABLE `recepcionista`
 -- Filtros para la tabla `receta`
 --
 ALTER TABLE `receta`
-  ADD CONSTRAINT `fk_receta_historial` FOREIGN KEY (`historial_id`) REFERENCES `historial` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+  ADD CONSTRAINT `fk_receta_historial` FOREIGN KEY (`historial_id`) REFERENCES `historial` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_receta_medicamento` FOREIGN KEY (`medicamento_id`) REFERENCES `medicamento` (`id`) ON UPDATE CASCADE;
 
 --
 -- Filtros para la tabla `seguro`

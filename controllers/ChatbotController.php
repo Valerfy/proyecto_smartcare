@@ -3,8 +3,12 @@ declare(strict_types=1);
 
 class ChatbotController
 {
-    private const OLLAMA_URL = 'http://localhost:11434/api/generate';
-    private const MODEL      = 'qwen3:4b';
+    private const OLLAMA_URL = 'http://localhost:11434/api/chat';
+    private const MODEL      = 'qwen2.5:3b'; // modelo que responde directo (qwen3 siempre "piensa" en voz alta)
+    private const TIMEOUT    = 120;   // segundos (la 1ª respuesta carga el modelo en memoria y tarda más)
+    private const DEBUG      = true;  // true = muestra la causa técnica en el chat. Poner false en producción.
+
+    private string $ultimoError = '';
 
     public function enviar()
     {
@@ -39,32 +43,48 @@ class ChatbotController
 
         $historial    = $this->obtenerHistorial($sessionId);
         $contexto     = $this->obtenerContextoSistema();
-        $prompt       = $this->construirPrompt($mensaje, $historial, $contexto, $intent);
+        $mensajes     = $this->construirMensajes($mensaje, $historial, $contexto);
+
+        // Liberar el bloqueo de sesión: si no, mientras Ollama piensa, el resto de la web (y el chat) se queda esperando.
+        session_write_close();
 
         $data = [
             'model'   => self::MODEL,
-            'prompt'  => $prompt,
+            'messages' => $mensajes,
             'stream'  => false,
+            'keep_alive' => '30m',     // mantiene el modelo cargado entre mensajes
             'options' => [
                 'temperature' => 0.6,
                 'top_p'       => 0.9,
                 'top_k'       => 40,
                 'num_ctx'     => 4096,
+                'num_predict' => 300,  // respuestas cortas = más rápidas
             ],
         ];
 
         $respuesta = $this->llamarOllama($data);
 
         if ($respuesta === false) {
-            echo json_encode([
-                'respuesta' => '⚠️ Estoy teniendo problemas técnicos en este momento. Por favor intenta de nuevo en unos segundos.',
-                'success'   => false,
-            ]);
+            $msg = '⚠️ Estoy teniendo problemas técnicos en este momento. Por favor intenta de nuevo en unos segundos.';
+            if (self::DEBUG && $this->ultimoError !== '') {
+                $msg .= '<br><small><em>Detalle técnico: ' . htmlspecialchars($this->ultimoError) . '</em></small>';
+            }
+            echo json_encode(['respuesta' => $msg, 'success' => false]);
             return;
         }
 
         $respuesta = $this->limpiarRespuesta($respuesta);
 
+        if ($respuesta === '') {
+            echo json_encode([
+                'respuesta' => 'No pude formular una respuesta. ¿Puedes reformular tu pregunta?',
+                'success'   => false,
+            ]);
+            return;
+        }
+
+        // Se reabre la sesión solo el instante necesario para guardar el historial.
+        if (session_status() === PHP_SESSION_NONE) session_start();
         $this->guardarHistorial($sessionId, $mensaje, $respuesta);
 
         echo json_encode(['respuesta' => $respuesta, 'success' => true, 'intent' => $intent]);
@@ -97,6 +117,13 @@ class ChatbotController
     private function manejarAccionDirecta(string $intent, string $mensaje, string $sessionId): ?array
     {
         switch ($intent) {
+
+            case 'saludo':
+                return [
+                    'respuesta' => $this->mensajeBienvenida(),
+                    'success'   => true,
+                    'intent'    => $intent,
+                ];
 
             case 'ver_medicos':
                 return $this->respuestaMedicos();
@@ -170,7 +197,7 @@ class ChatbotController
 
             return ['respuesta' => $html, 'success' => true, 'intent' => 'ver_medicos'];
 
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             return ['respuesta' => '⚠️ No pude cargar la lista de médicos en este momento.', 'success' => false];
         }
     }
@@ -216,7 +243,7 @@ class ChatbotController
 
             return ['respuesta' => $html, 'success' => true, 'intent' => 'ver_citas'];
 
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             return ['respuesta' => '⚠️ No pude cargar tus citas. Intenta desde el menú principal.', 'success' => false];
         }
     }
@@ -243,7 +270,7 @@ class ChatbotController
 
             return ['respuesta' => $html, 'success' => true, 'intent' => 'horarios'];
 
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             return ['respuesta' => '⚠️ No pude obtener los horarios en este momento.', 'success' => false];
         }
     }
@@ -261,7 +288,7 @@ class ChatbotController
                     $ctx .= "- Dr(a). {$m['nombre']} {$m['apellido']} | Especialidad: " . ($m['especialidad'] ?? 'General') . "\n";
                 }
             }
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $ctx .= "(No se pudo cargar la lista de médicos)\n";
         }
 
@@ -279,17 +306,19 @@ class ChatbotController
                 } else {
                     $ctx .= "No tiene citas próximas programadas.\n";
                 }
-            } catch (Exception $e) {}
+            } catch (Throwable $e) {}
         }
 
         return $ctx;
     }
 
-    private function construirPrompt(string $mensaje, array $historial, string $contexto, string $intent): string
+    private function construirMensajes(string $mensaje, array $historial, string $contexto): array
     {
-        $systemPrompt = <<<PROMPT
+        $system = <<<PROMPT
 Eres SmartCare Assistant, el asistente virtual oficial de SmartCare CNS (Caja Nacional de Salud de Bolivia).
-Eres amable, empático, profesional y conciso. Siempre respondes en español.
+IDIOMA: respondes SIEMPRE y ÚNICAMENTE en español, sin importar el idioma del usuario. Nunca uses inglés.
+No muestres tu razonamiento ni pienses en voz alta: da directamente la respuesta final al paciente.
+Eres amable, empático, profesional y conciso.
 
 Tu función es:
 - Guiar a los pacientes en el uso de la plataforma
@@ -300,24 +329,24 @@ Tu función es:
 Reglas estrictas:
 1. NUNCA des diagnósticos médicos ni consejos clínicos. Ante dudas de salud, recomienda agendar una cita.
 2. Si el usuario pregunta algo que no corresponde al sistema de salud, indica amablemente que solo puedes ayudar con temas de SmartCare CNS.
-3. Usa formato HTML simple (etiquetas <strong>, <br>, listas con •) para que se vea bonito en el chat.
+3. Usa formato HTML simple (etiquetas <strong>, <br>, listas con •) para que se vea bien en el chat.
 4. Sé breve: máximo 5-6 líneas de respuesta. Si necesitas más, usa viñetas.
 5. Cuando corresponda, incluye el enlace: <a href="index.php?controller=paciente&action=solicitarCita">Agendar Cita</a>
 
 CONTEXTO ACTUAL DEL SISTEMA:
 {$contexto}
-
-HISTORIAL DE CONVERSACIÓN:
 PROMPT;
 
+        $mensajes = [['role' => 'system', 'content' => $system]];
+
         foreach ($historial as $turno) {
-            $systemPrompt .= "\nPaciente: " . $turno['user'];
-            $systemPrompt .= "\nSmartCare: " . $turno['assistant'];
+            $mensajes[] = ['role' => 'user',      'content' => $turno['user']];
+            $mensajes[] = ['role' => 'assistant', 'content' => $turno['assistant']];
         }
 
-        $systemPrompt .= "\n\nPaciente: {$mensaje}\nSmartCare:";
+        $mensajes[] = ['role' => 'user', 'content' => $mensaje];
 
-        return $systemPrompt;
+        return $mensajes;
     }
 
     private function llamarOllama(array $data): string|false
@@ -326,29 +355,48 @@ PROMPT;
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => json_encode($data),
+            CURLOPT_POSTFIELDS     => json_encode($data, JSON_UNESCAPED_UNICODE),
             CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_TIMEOUT        => 45,
-            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT        => self::TIMEOUT,
+            CURLOPT_CONNECTTIMEOUT => 5,
         ]);
 
         $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $errno    = curl_errno($ch);
         $error    = curl_error($ch);
         curl_close($ch);
 
-        if ($error || $httpCode !== 200) {
-            error_log("Ollama Error: {$error} | HTTP: {$httpCode}");
-            return false;
+        if ($errno === 7) {
+            $this->ultimoError = 'No se pudo conectar con Ollama en ' . self::OLLAMA_URL . ' (¿está iniciado? Abre la app Ollama o ejecuta "ollama serve").';
+        } elseif ($errno === 28) {
+            $this->ultimoError = 'Ollama tardó más de ' . self::TIMEOUT . ' s en responder (modelo muy pesado para este equipo).';
+        } elseif ($errno !== 0) {
+            $this->ultimoError = "cURL error {$errno}: {$error}";
+        } elseif ($httpCode === 404) {
+            $this->ultimoError = 'El modelo "' . self::MODEL . '" no está instalado. Ejecuta: ollama pull ' . self::MODEL;
+        } elseif ($httpCode !== 200) {
+            $detalle = '';
+            $j = json_decode((string)$response, true);
+            if (is_array($j) && isset($j['error'])) $detalle = ' - ' . $j['error'];
+            $this->ultimoError = "Ollama respondió HTTP {$httpCode}{$detalle}";
+        } else {
+            $resultado = json_decode((string)$response, true);
+            if (!is_array($resultado) || !isset($resultado['message']['content'])) {
+                $this->ultimoError = 'Respuesta de Ollama con formato inesperado.';
+            } else {
+                return (string)$resultado['message']['content'];
+            }
         }
 
-        $resultado = json_decode($response, true);
-        return $resultado['response'] ?? false;
+        error_log('Ollama Error: ' . $this->ultimoError);
+        return false;
     }
 
     private function limpiarRespuesta(string $texto): string
     {
         $texto = (string)preg_replace('/<think>.*?<\/think>/si', '', $texto);
+        $texto = (string)preg_replace('/^.*<\/think>/si', '', $texto); // por si falta la etiqueta de apertura
         return trim($texto);
     }
 

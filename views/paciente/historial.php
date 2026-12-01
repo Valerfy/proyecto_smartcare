@@ -114,6 +114,20 @@
 <script>
 const historial = <?= json_encode(array_values($historial)) ?>;
 
+function badgePresion(txt) {
+    const m = /^\s*(\d{2,3})\s*\/\s*(\d{2,3})/.exec(txt || '');
+    if (!m) return '';
+    const s = +m[1], d = +m[2];
+    if (s <= d || s < 50 || s > 260 || d < 30 || d > 160) return '';
+    let c = 'success', t = 'Normal';
+    if (s >= 180 || d >= 120)      { c = 'danger';  t = 'Alta (crisis)'; }
+    else if (s >= 140 || d >= 90)  { c = 'danger';  t = 'Alta (etapa 2)'; }
+    else if (s >= 130 || d >= 80)  { c = 'warning'; t = 'Alta (etapa 1)'; }
+    else if (s >= 120)             { c = 'warning'; t = 'Elevada'; }
+    else if (s < 90 || d < 60)     { c = 'info';    t = 'Baja'; }
+    return ` <span class="badge text-bg-${c}">${t}</span>`;
+}
+
 function verDetalle(i) {
     const h    = historial[i];
     const fecha = new Date(h.fecha).toLocaleDateString('es-BO', {day:'2-digit', month:'long', year:'numeric'});
@@ -129,7 +143,7 @@ function verDetalle(i) {
             <div class="col-md-3"><strong>Tipo de sangre:</strong><br>${h.tipo_sangre || '—'}</div>
             <div class="col-md-3"><strong>Peso:</strong><br>${h.peso ? h.peso + ' kg' : '—'}</div>
             <div class="col-md-3"><strong>Talla:</strong><br>${h.talla ? h.talla + ' m' : '—'}</div>
-            <div class="col-md-3"><strong>Presión arterial:</strong><br>${h.presion_arterial || '—'}</div>
+            <div class="col-md-3"><strong>Presión arterial:</strong><br>${h.presion_arterial || '—'}${badgePresion(h.presion_arterial)}</div>
             <div class="col-12"><hr class="my-1"></div>
             <div class="col-md-6"><strong>Enfermedades:</strong><br>${h.enfermedades || '—'}</div>
             <div class="col-md-6"><strong>Alergias:</strong><br>${h.alergias || '—'}</div>
@@ -137,6 +151,7 @@ function verDetalle(i) {
             <div class="col-12"><hr class="my-1"></div>
             <div class="col-12"><strong>Diagnóstico:</strong><br>${h.diagnostico || '— Sin diagnóstico'}</div>
             <div class="col-12"><strong>Observación:</strong><br>${h.observacion || '— Sin observación'}</div>
+            <div class="col-12"><strong>Receta:</strong><br>${h.receta_texto || '— Sin receta'}</div>
         </div>`;
 
     new bootstrap.Modal(document.getElementById('modalDetalle')).show();

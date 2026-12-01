@@ -6,6 +6,35 @@ class CitaModel {
 
     const VENTANA_CANCELACION = 180;
 
+    const DIAS_MAX_ANTICIPACION = 30;
+
+   
+    public static function validarFecha(string $fecha): ?string {
+        $dt = DateTime::createFromFormat('Y-m-d', $fecha);
+        $errs = DateTime::getLastErrors();
+        if (!$dt || ($errs && ($errs['warning_count'] > 0 || $errs['error_count'] > 0)) || $dt->format('Y-m-d') !== $fecha) {
+            return 'La fecha no es válida.';
+        }
+        $hoy    = new DateTime('today');
+        $limite = (clone $hoy)->modify('+' . self::DIAS_MAX_ANTICIPACION . ' days');
+        $dt->setTime(0, 0);
+        if ($dt < $hoy) {
+            return 'No puedes agendar una cita en una fecha que ya pasó.';
+        }
+        if ($dt > $limite) {
+            return 'Solo puedes agendar citas dentro de los próximos ' . self::DIAS_MAX_ANTICIPACION
+                 . ' días (hasta el ' . $limite->format('d/m/Y') . ').';
+        }
+        if ((int)$dt->format('N') >= 6) {
+            return 'No se atiende los fines de semana.';
+        }
+        return null;
+    }
+
+    public static function horaValida(string $hora): bool {
+        return (bool)preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $hora);
+    }
+
     public static function citasHoyMedico($medicoId) {
         $conexion = conexion::conectar();
         $sql  = "SELECT c.*, ec.nombre AS estado, u.nombre, u.apellido, u.ci
@@ -70,39 +99,24 @@ class CitaModel {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+
     public static function cancelarPorPaciente($citaId, $pacienteId) {
         $conexion = conexion::conectar();
         try {
-            $s = $conexion->prepare(
-                "SELECT ec.nombre AS estado,
-                        TIMESTAMPDIFF(SECOND, c.creado_en, NOW()) AS transcurridos
-                 FROM cita c
-                 JOIN estado_cita ec ON ec.id = c.estado_cita_id
-                 WHERE c.id = :id AND c.paciente_id = :paciente_id"
-            );
-            $s->execute([':id' => $citaId, ':paciente_id' => $pacienteId]);
-            $cita = $s->fetch(PDO::FETCH_ASSOC);
+            $stmt = $conexion->prepare("CALL sp_cancelar_cita(:cita, :paciente, :ventana, @resultado)");
+            $stmt->bindValue(':cita',     (int)$citaId,     PDO::PARAM_INT);
+            $stmt->bindValue(':paciente', (int)$pacienteId, PDO::PARAM_INT);
+            $stmt->bindValue(':ventana',  self::VENTANA_CANCELACION, PDO::PARAM_INT);
+            $stmt->execute();
+            $stmt->closeCursor();
 
-            if (!$cita || !in_array($cita['estado'], ['pendiente', 'confirmada'], true)) {
-                return 'no_cancelable';
+            $fila = $conexion->query("SELECT @resultado AS r, @cancelar_error AS d")->fetch(PDO::FETCH_ASSOC);
+            $resultado = $fila['r'] ?? null;
+            if ($resultado === 'error') {
+                $_SESSION['detalle_error_cita'] = (string)($fila['d'] ?? '');
+                error_log('sp_cancelar_cita: ' . ($fila['d'] ?? ''));
             }
-            if ((int)$cita['transcurridos'] > self::VENTANA_CANCELACION) {
-                return 'expirada';
-            }
-
-            $u = $conexion->prepare(
-                "UPDATE cita
-                 SET estado_cita_id = (SELECT id FROM estado_cita WHERE nombre = 'cancelada')
-                 WHERE id = :id
-                   AND paciente_id = :paciente_id
-                   AND estado_cita_id IN (SELECT id FROM estado_cita WHERE nombre IN ('pendiente','confirmada'))
-                   AND TIMESTAMPDIFF(SECOND, creado_en, NOW()) <= :ventana"
-            );
-            $u->bindValue(':id',          $citaId, PDO::PARAM_INT);
-            $u->bindValue(':paciente_id', $pacienteId, PDO::PARAM_INT);
-            $u->bindValue(':ventana',     self::VENTANA_CANCELACION, PDO::PARAM_INT);
-            $u->execute();
-            return $u->rowCount() > 0 ? 'ok' : 'expirada';
+            return in_array($resultado, ['ok', 'no_cancelable', 'expirada'], true) ? $resultado : 'error';
         } catch (PDOException $e) {
             error_log('Error cancelarPorPaciente: ' . $e->getMessage());
             return 'error';
@@ -184,32 +198,37 @@ class CitaModel {
         }
     }
 
+    /** Motivo del último fallo de agendar(): código del procedimiento y, si hubo, el error SQL real. */
+    public static $ultimoResultado = '';
+    public static $ultimoDetalle   = '';
+
     public static function agendar($pacienteId, $medicoId, $fecha, $hora, $motivo, $recepcionistaId = null) {
         $conexion = conexion::conectar();
         try {
-            $conexion->beginTransaction();
-            self::liberarCancelados($conexion, $pacienteId, $medicoId, $fecha, $hora);
+            $stmt = $conexion->prepare(
+                "CALL sp_agendar_cita(:paciente, :medico, :fecha, :hora, :motivo, :recepcionista, @cita_id, @resultado)"
+            );
+            $stmt->bindValue(':paciente',      (int)$pacienteId, PDO::PARAM_INT);
+            $stmt->bindValue(':medico',        (int)$medicoId,   PDO::PARAM_INT);
+            $stmt->bindValue(':fecha',         $fecha);
+            $stmt->bindValue(':hora',          $hora);
+            $stmt->bindValue(':motivo',        ($motivo !== null && $motivo !== '') ? $motivo : null);
+            $stmt->bindValue(':recepcionista', $recepcionistaId !== null ? (int)$recepcionistaId : null,
+                             $recepcionistaId !== null ? PDO::PARAM_INT : PDO::PARAM_NULL);
+            $stmt->execute();
+            $stmt->closeCursor();
 
-            $sql  = "INSERT INTO cita (paciente_id, medico_id, recepcionista_id, estado_cita_id, fecha, hora, motivo)
-                     VALUES (:paciente_id, :medico_id, :recepcionista_id,
-                             (SELECT id FROM estado_cita WHERE nombre = 'pendiente'),
-                             :fecha, :hora, :motivo)";
-            $stmt = $conexion->prepare($sql);
-            $stmt->execute([
-                ':paciente_id'      => $pacienteId,
-                ':medico_id'        => $medicoId,
-                ':recepcionista_id' => $recepcionistaId,
-                ':fecha'            => $fecha,
-                ':hora'             => $hora,
-                ':motivo'           => ($motivo !== null && $motivo !== '') ? $motivo : null,
-            ]);
-            $citaId = (int)$conexion->lastInsertId();
-            $conexion->commit();
-            return $citaId;
-        } catch (PDOException $e) {
-            if ($conexion->inTransaction()) {
-                $conexion->rollBack();
+            $out = $conexion->query("SELECT @cita_id AS cita_id, @resultado AS resultado, @agendar_error AS detalle")->fetch(PDO::FETCH_ASSOC);
+            if (($out['resultado'] ?? '') === 'ok' && (int)$out['cita_id'] > 0) {
+                return (int)$out['cita_id'];
             }
+            self::$ultimoResultado = (string)($out['resultado'] ?? 'sin_resultado');
+            self::$ultimoDetalle   = (string)($out['detalle'] ?? '');
+            error_log('sp_agendar_cita: ' . self::$ultimoResultado . ' ' . self::$ultimoDetalle);
+            return false;
+        } catch (PDOException $e) {
+            self::$ultimoResultado = 'excepcion';
+            self::$ultimoDetalle   = $e->getMessage();
             error_log('Error agendar cita: ' . $e->getMessage());
             return false;
         }
@@ -217,13 +236,17 @@ class CitaModel {
 
     public static function cambiarEstado($citaId, $estado) {
         $conexion = conexion::conectar();
-        $sql  = "UPDATE cita
-                 SET estado_cita_id = (SELECT id FROM estado_cita WHERE nombre = :estado)
-                 WHERE id = :id";
-        $stmt = $conexion->prepare($sql);
-        $stmt->bindParam(':estado', $estado);
-        $stmt->bindParam(':id',     $citaId);
-        return $stmt->execute();
+        try {
+            $stmt = $conexion->prepare("CALL sp_cambiar_estado_cita(:id, :estado, @resultado)");
+            $stmt->bindValue(':id',     (int)$citaId, PDO::PARAM_INT);
+            $stmt->bindValue(':estado', (string)$estado);
+            $stmt->execute();
+            $stmt->closeCursor();
+            return $conexion->query("SELECT @resultado")->fetchColumn() === 'ok';
+        } catch (PDOException $e) {
+            error_log('Error cambiarEstado: ' . $e->getMessage());
+            return false;
+        }
     }
 
     public static function findById($citaId) {
@@ -280,6 +303,16 @@ class CitaModel {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Una cita solo se puede atender el día en que ocurre (o después, si quedó sin atender),
+     * y nunca si está cancelada. Devuelve null si se puede, o el código del motivo.
+     */
+    public static function motivoNoAtendible(array $cita): ?string {
+        if (($cita['estado'] ?? '') === 'cancelada')      return 'cancelada';
+        if (($cita['fecha'] ?? '') > date('Y-m-d'))       return 'futura';
+        return null;
+    }
+
     public static function contadoresHoy($medicoId) {
         $conexion = conexion::conectar();
 
@@ -307,7 +340,7 @@ class CitaModel {
 
     public static function fichaCompleta($citaId) {
         $conexion = conexion::conectar();
-        $sql  = "SELECT fecha, hora, motivo,
+        $sql  = "SELECT fecha, hora, motivo, estado,
                         paciente_nombre, paciente_apellido, paciente_ci AS ci,
                         medico_nombre, medico_apellido
                  FROM vw_citas_detalle
@@ -362,7 +395,7 @@ class CitaModel {
         $pacienteId = $cita->fetchColumn();
         if ($pacienteId === false) {
             return 'error';
-        }
+    }
 
         $check = $conexion->prepare(
             "SELECT COUNT(*) FROM cita c
@@ -410,6 +443,67 @@ class CitaModel {
             }
             error_log('Error editarCita: ' . $e->getMessage());
             return 'error';
+        }
+    }
+
+
+    /** Citas futuras (pendientes o confirmadas) de un médico dentro de un rango de fechas. */
+    public static function futurasDeMedico(int $medicoId, string $desde, string $hasta): array {
+        $stmt = conexion::conectar()->prepare(
+            "SELECT c.id, c.paciente_id, c.fecha, c.hora, c.motivo, ec.nombre AS estado, u.nombre, u.apellido
+             FROM cita c
+             JOIN estado_cita ec ON ec.id = c.estado_cita_id
+             JOIN usuario u      ON u.id  = c.paciente_id
+             WHERE c.medico_id = :m AND c.fecha BETWEEN :d AND :h AND c.fecha >= CURDATE()
+               AND ec.nombre IN ('pendiente','confirmada')
+             ORDER BY c.fecha, c.hora");
+        $stmt->execute([':m' => $medicoId, ':d' => $desde, ':h' => $hasta]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Médicos que pueden tomar una cita: misma especialidad, activos, atienden ese día/hora y están libres. */
+    public static function medicosReemplazo(int $citaId): array {
+        $cita = self::findById($citaId);
+        if (!$cita) return [];
+        $origen = MedicoModel::findByUsuarioId($cita['medico_id']);
+        $lista  = [];
+        foreach (MedicoModel::listar() as $m) {
+            $id = (int)$m['medico_id'];
+            if ($id === (int)$cita['medico_id'])                                            continue;
+            if ($origen && (int)$m['especialidad_id'] !== (int)$origen['especialidad_id'])  continue;
+            if (isset($m['disponible']) && !(int)$m['disponible'])                          continue;
+            if (!MedicoModel::atiendeEn($id, $cita['fecha'], $cita['hora']))                continue;
+            if (!self::horarioDisponible($id, $cita['fecha'], $cita['hora']))               continue;
+            $lista[] = $m;
+        }
+        return $lista;
+    }
+
+    /** Pasa UNA cita a otro médico (misma fecha y hora). Devuelve 'ok' o el motivo del rechazo. */
+    public static function reasignar(int $citaId, int $nuevoMedicoId): string {
+        $cita = self::findById($citaId);
+        if (!$cita || !in_array($cita['estado'], ['pendiente', 'confirmada'], true)
+            || $cita['fecha'] < date('Y-m-d'))                                              return 'no_valida';
+        $nuevo = MedicoModel::findByUsuarioId($nuevoMedicoId);
+        $viejo = MedicoModel::findByUsuarioId($cita['medico_id']);
+        if (!$nuevo || !(int)$nuevo['estado'])                                              return 'no_valida';
+        if ($viejo && (int)$nuevo['especialidad_id'] !== (int)$viejo['especialidad_id'])    return 'otra_especialidad';
+        if (!MedicoModel::atiendeEn($nuevoMedicoId, $cita['fecha'], $cita['hora']))         return 'no_atiende';
+        if (!self::horarioDisponible($nuevoMedicoId, $cita['fecha'], $cita['hora']))        return 'ocupado';
+
+        $conexion = conexion::conectar();
+        try {
+            $conexion->beginTransaction();
+            // Las canceladas siguen ocupando el índice único (médico, fecha, hora): hay que liberarlas
+            self::liberarCancelados($conexion, $cita['paciente_id'], $nuevoMedicoId, $cita['fecha'], $cita['hora'], $citaId);
+            $conexion->prepare("UPDATE cita SET medico_id = :n WHERE id = :id")
+                     ->execute([':n' => $nuevoMedicoId, ':id' => $citaId]);
+            $conexion->commit();
+            return 'ok';
+        } catch (PDOException $e) {
+            if ($conexion->inTransaction()) $conexion->rollBack();
+            error_log('Error reasignar: ' . $e->getMessage());
+            return 'ocupado';   // casi seguro: otro usuario tomó ese horario justo ahora
         }
     }
 }

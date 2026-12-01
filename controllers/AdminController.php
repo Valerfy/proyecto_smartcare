@@ -1,19 +1,19 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../models/SolicitudHorarioModel.php';
 require_once __DIR__ . '/../models/UsuarioModel.php';
 require_once __DIR__ . '/../models/MedicoModel.php';
+require_once __DIR__ . '/../models/AuditoriaModel.php';
+require_once __DIR__ . '/../models/ProcedimientoModel.php';
+require_once __DIR__ . '/../models/OptimizacionModel.php';
 
 class AdminController {
 
     public function index() {
         $this->requireAuth();
 
-        $uid        = $_SESSION['usuario_id'];
-        $userData   = UsuarioModel::findById($uid);
-        $archivoFoto = basename((string)($userData['foto'] ?? ''));
-        $fotoActual  = ($archivoFoto !== '' && is_file(__DIR__ . '/../assets/img/' . $archivoFoto))
-            ? rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/\\') . '/assets/img/' . rawurlencode($archivoFoto)
-            : 'https://i.pravatar.cc/100';
+        [$userData, $fotoActual] = $this->datosAdmin();
+        $seccion = 'usuarios';
 
         $mensaje      = '';
         $editarUsuario = null;
@@ -53,10 +53,202 @@ class AdminController {
         require_once __DIR__ . '/../views/admin/admin.php';
     }
 
+    /**
+     * Módulo de AUDITORÍA (solo administrador): muestra la bitácora que llenan
+     * automáticamente los triggers de la base de datos.
+     */
+    public function auditoria() {
+        $this->requireAuth();
+        [$userData, $fotoActual] = $this->datosAdmin();
+        $seccion = 'auditoria';
+
+        $filtros = [
+            'tabla'      => $this->param('tabla'),
+            'operacion'  => $this->param('operacion'),
+            'usuario_id' => $this->param('usuario_id'),
+            'desde'      => $this->param('desde'),
+            'hasta'      => $this->param('hasta'),
+        ];
+
+        $limite      = 200;
+        $eventos     = AuditoriaModel::listar($filtros, $limite);
+        $stats       = AuditoriaModel::estadisticas();
+        $tablas      = AuditoriaModel::tablas();
+        $usuariosAud = AuditoriaModel::usuarios();
+
+        require_once __DIR__ . '/../views/admin/auditoria.php';
+    }
+
+    /**
+     * Módulo de PROCEDIMIENTOS ALMACENADOS y TRIGGERS: demuestra en la interfaz los
+     * procedimientos de reporte y lista los objetos que existen en el gestor de BD.
+     */
+    public function procedimientos() {
+        $this->requireAuth();
+        [$userData, $fotoActual] = $this->datosAdmin();
+        $seccion = 'procedimientos';
+
+        $f = [
+            'desde'     => $this->fechaParam('desde'),
+            'hasta'     => $this->fechaParam('hasta'),
+            'medico_id' => (int)$this->param('medico_id'),
+            'estado'    => $this->param('estado'),
+        ];
+        if (!in_array($f['estado'], ProcedimientoModel::ESTADOS_CITA, true)) {
+            $f['estado'] = '';
+        }
+
+        $ejecutado = isset($_GET['reporte']);
+        $reporte   = $ejecutado
+            ? ProcedimientoModel::reporteCitas(
+                $f['desde'] ?: null, $f['hasta'] ?: null,
+                $f['medico_id'] > 0 ? $f['medico_id'] : null, $f['estado'] ?: null)
+            : [];
+
+        $resumen        = ProcedimientoModel::resumenSistema();
+        $procedimientos = ProcedimientoModel::procedimientos();
+        $triggers       = ProcedimientoModel::triggers();
+        $medicos        = array_values(array_filter(
+            UsuarioModel::listar(),
+            function ($u) { return $u['rol'] === 'medico'; }
+        ));
+
+        require_once __DIR__ . '/../views/admin/procedimientos.php';
+    }
+
+    /**
+     * Módulo de OPTIMIZACIÓN: resumen por médico mantenido por triggers, comparación
+     * de rendimiento e índices.
+     */
+    public function optimizacion() {
+        $this->requireAuth();
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'reconstruir') {
+            OptimizacionModel::reconstruir();
+            header('Location: index.php?controller=admin&action=optimizacion&msg=reconstruido');
+            exit();
+        }
+
+        [$userData, $fotoActual] = $this->datosAdmin();
+        $seccion = 'optimizacion';
+
+        $mensaje = (($_GET['msg'] ?? '') === 'reconstruido')
+            ? 'El resumen se recalculó correctamente con sp_reconstruir_resumen_medico.' : '';
+
+        $resumen        = OptimizacionModel::resumenMedicos();
+        $inconsistentes = OptimizacionModel::inconsistencias();
+        $indices        = OptimizacionModel::indices();
+        $comparacion    = isset($_GET['benchmark']) ? OptimizacionModel::comparar(300) : null;
+
+        require_once __DIR__ . '/../views/admin/optimizacion.php';
+    }
+    public function solicitudesHorario() {
+    $this->requireAuth();
+    [$userData, $fotoActual] = $this->datosAdmin();
+    $seccion = 'solicitudes';
+    $solicitudes = SolicitudHorarioModel::paraRevision();
+    foreach ($solicitudes as &$s) {
+        $s['afectadas'] = ($s['tipo'] === 'ausencia' && $s['estado'] === 'pendiente')
+            ? SolicitudHorarioModel::citasAfectadas((int)$s['medico_id'], $s['fecha_inicio'], $s['fecha_fin'])
+            : [];
+    }
+    unset($s);
+    $error = $_SESSION['sol_error'] ?? null;
+    $ok    = $_SESSION['sol_ok'] ?? null;
+    unset($_SESSION['sol_error'], $_SESSION['sol_ok']);
+    require_once __DIR__ . '/../views/admin/solicitudes_horario.php';
+}
+
+public function resolverSolicitud() {
+    $this->requireAuth();
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $e = SolicitudHorarioModel::resolver((int)($_POST['id'] ?? 0), (int)$_SESSION['usuario_id'],
+                                             ($_POST['decision'] ?? '') === 'aprobar', (string)($_POST['respuesta'] ?? ''));
+        if ($e) $_SESSION['sol_error'] = $e; else $_SESSION['sol_ok'] = 'Solicitud resuelta.';
+    }
+    header('Location: index.php?controller=admin&action=solicitudesHorario'); exit();
+}
+
+    public function reasignar() {
+        $this->requireAuth();
+        require_once __DIR__ . '/../models/CitaModel.php';
+        [$userData, $fotoActual] = $this->datosAdmin();
+        $seccion = 'reasignar';
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $origenId = (int)($_POST['origen'] ?? 0);
+            $nuevos   = is_array($_POST['nuevo'] ?? null) ? $_POST['nuevo'] : [];
+            $ok = $fallo = 0;
+            foreach ($nuevos as $citaId => $nuevoId) {
+                $citaId = (int)$citaId; $nuevoId = (int)$nuevoId;
+                if ($citaId <= 0 || $nuevoId <= 0) continue;             // "No mover"
+                $cita = CitaModel::findById($citaId);
+                if (!$cita || (int)$cita['medico_id'] !== $origenId || $nuevoId === $origenId) { $fallo++; continue; }
+                if (CitaModel::reasignar($citaId, $nuevoId) === 'ok') {
+                    $ok++;
+                    $nm = UsuarioModel::findById($nuevoId);
+                    UsuarioModel::crearNotificacion(
+                        $cita['paciente_id'],
+                        'Cita reasignada',
+                        'Tu cita del ' . date('d/m/Y', strtotime($cita['fecha'])) . ' a las ' . substr($cita['hora'], 0, 5)
+                        . ' será atendida por Dr(a). ' . ($nm ? $nm['nombre'] . ' ' . $nm['apellido'] : '')
+                        . '. La fecha y la hora no cambian.',
+                        'info', $citaId
+                    );
+                } else {
+                    $fallo++;
+                }
+            }
+            header("Location: index.php?controller=admin&action=reasignar&origen=$origenId&ok=$ok&fallo=$fallo");
+            exit();
+        }
+
+        $medicos  = array_values(array_filter(UsuarioModel::listar(), function ($u) { return $u['rol'] === 'medico'; }));
+        $origenId = (int)$this->param('origen');
+        $desde    = $this->fechaParam('desde') ?: date('Y-m-d');
+        $hasta    = $this->fechaParam('hasta') ?: date('Y-m-d', strtotime('+30 days'));
+        $ok       = isset($_GET['ok'])    ? (int)$_GET['ok']    : null;
+        $fallo    = isset($_GET['fallo']) ? (int)$_GET['fallo'] : 0;
+
+        $citas = [];
+        if ($origenId > 0) {
+            $citas = CitaModel::futurasDeMedico($origenId, $desde, $hasta);
+            foreach ($citas as &$c) {
+                $c['candidatos'] = CitaModel::medicosReemplazo((int)$c['id']);
+            }
+            unset($c);
+        }
+
+        require_once __DIR__ . '/../views/admin/reasignar.php';
+    }
+    /** Usuario administrador en sesión y la URL de su foto (para la barra lateral). */
+    private function datosAdmin(): array {
+        $userData    = UsuarioModel::findById($_SESSION['usuario_id']);
+        $archivoFoto = basename((string)($userData['foto'] ?? ''));
+        $fotoActual  = ($archivoFoto !== '' && is_file(__DIR__ . '/../assets/img/' . $archivoFoto))
+            ? rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/\\') . '/assets/img/' . rawurlencode($archivoFoto)
+            : 'https://i.pravatar.cc/100';
+        return [$userData, $fotoActual];
+    }
+
+    /** Parámetro GET como texto (ignora arreglos). */
+    private function param(string $clave): string {
+        $v = $_GET[$clave] ?? '';
+        return is_string($v) ? trim($v) : '';
+    }
+
+    /** Parámetro GET que debe ser una fecha Y-m-d válida; si no, ''. */
+    private function fechaParam(string $clave): string {
+        $v  = $this->param($clave);
+        $dt = DateTime::createFromFormat('Y-m-d', $v);
+        return ($dt && $dt->format('Y-m-d') === $v) ? $v : '';
+    }
+
     private function procesarFormulario(): string {
         $id             = isset($_POST['id']) ? (int)$_POST['id'] : null;
         $nombre         = trim($_POST['nombre']    ?? '');
-        $apellido       = trim($_POST['apellido']  ?? '');
+        $ap_paterno     = preg_replace('/\s+/', ' ', trim($_POST['ap_paterno'] ?? ''));
+        $ap_materno     = preg_replace('/\s+/', ' ', trim($_POST['ap_materno'] ?? ''));
         $ci             = trim($_POST['ci']        ?? '');
         $correo         = trim($_POST['correo']    ?? '');
         $rol            = $_POST['rol']            ?? 'paciente';
@@ -67,9 +259,22 @@ class AdminController {
             return 'Error: Seleccione una especialidad para el médico.';
         }
 
+        $ci = strtoupper($ci);
+        $errores = array_filter([
+            Validador::nombre($nombre, 'Nombre'),
+            Validador::nombre($ap_paterno, 'Apellido paterno'),
+            Validador::apellidoOpcional($ap_materno, 'Apellido materno'),
+            Validador::ci($ci),
+            (mb_strlen($correo) > 120 || !filter_var($correo, FILTER_VALIDATE_EMAIL)) ? 'Correo electrónico inválido.' : null,
+            Validador::matricula($matricula, $rol === 'medico'),
+        ]);
+        if ($errores) {
+            return 'Error: ' . implode(' ', $errores);
+        }
+
         if ($id) {
             try {
-                UsuarioModel::actualizar($id, $nombre, $apellido, $ci, $correo, $rol, $matricula,
+                UsuarioModel::actualizar($id, $nombre, $ap_paterno, $ap_materno, $ci, $correo, $rol, $matricula,
                                          null, null, $especialidadId);
                 return 'Usuario actualizado correctamente.';
             } catch (PDOException $e) {
@@ -86,10 +291,13 @@ class AdminController {
         $fecha_nac = $_POST['fecha_nac']      ?? date('Y-m-d');
 
         $claveTexto = $clave ?: 'smartcare123';
+        if ($clave !== '' && ($ec = UsuarioModel::validarClaveNueva($clave, $clave))) {
+            return 'Error: ' . ($ec['clave'] ?? 'Contraseña inválida.');
+        }
 
         try {
             UsuarioModel::registrar(
-                $nombre, $apellido, $ci, $telefono, $correo,
+                $nombre, $ap_paterno, $ap_materno, $ci, $telefono, $correo,
                 $claveTexto, $fecha_nac, $direccion, $matricula,
                 $ocupacion, null, $rol, $especialidadId
             );

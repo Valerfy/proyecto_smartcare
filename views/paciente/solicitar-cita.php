@@ -103,7 +103,7 @@
 
                         <div class="mb-4">
                             <label class="form-label fw-bold">5. Motivo de la consulta</label>
-                            <textarea id="motivo-consulta" class="form-control" rows="3" placeholder="Describe el motivo de tu cita (opcional)"></textarea>
+                            <textarea id="motivo-consulta" class="form-control" rows="3" maxlength="255" placeholder="Describe el motivo de tu cita (opcional)"></textarea>
                         </div>
 
                         <div class="mt-4 pt-3 border-top">
@@ -147,6 +147,9 @@ const ocupados = <?= json_encode($ocupados ?? new stdClass(), JSON_UNESCAPED_UNI
 const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
 const hoy = new Date();
+const DIAS_MAX = <?= (int)CitaModel::DIAS_MAX_ANTICIPACION ?>;
+const hoySinHoraGlobal = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+const fechaLimite = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + DIAS_MAX);
 let calMes = hoy.getMonth();
 let calAnio = hoy.getFullYear();
 
@@ -205,6 +208,10 @@ function seleccionarDoctor(element, id, nombre) {
 }
 
 function cambiarMes(delta) {
+    const destino = new Date(calAnio, calMes + delta, 1);
+    const primerMesPermitido = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    if (destino < primerMesPermitido || destino > fechaLimite) return;
+
     calMes += delta;
 
     if (calMes < 0) {
@@ -240,6 +247,8 @@ function generarCalendario() {
 
     const esMesActual = (calAnio === hoy.getFullYear() && calMes === hoy.getMonth());
     document.getElementById('btn-mes-anterior').disabled = esMesActual;
+    document.getElementById('btn-mes-siguiente').disabled =
+        new Date(calAnio, calMes + 1, 1) > fechaLimite;
 
     const container = document.getElementById('calendar-days');
     container.innerHTML = '';
@@ -267,10 +276,11 @@ function generarCalendario() {
 
         const esFinDeSemana = (diaSemana === 0 || diaSemana === 6);
         const esPasado = fechaCelda < hoySinHora;
+        const fueraDeRango = fechaCelda > fechaLimite;
         const doc = doctorActual();
         const atiende = doc && (doc.horarios[diaBD(fechaCelda)] || []).length > 0;
 
-        if (esFinDeSemana || esPasado || !atiende) {
+        if (esFinDeSemana || esPasado || fueraDeRango || !atiende) {
             day.classList.add('disabled');
         } else {
             day.onclick = () => {

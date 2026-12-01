@@ -323,7 +323,7 @@
 
     function pedir(texto) {
         var ctrl = new AbortController();
-        var tiempo = setTimeout(function () { ctrl.abort(); }, 60000);
+        var tiempo = setTimeout(function () { ctrl.abort(); }, 130000);
         return fetch(URL_ENVIAR, {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

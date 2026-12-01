@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../models/UsuarioModel.php';
+require_once __DIR__ . '/../models/RecuperacionModel.php';
+require_once __DIR__ . '/../models/CorreoService.php';
 
 class AuthController {
 
@@ -58,7 +60,7 @@ class AuthController {
                         session_regenerate_id(true);
                         $_SESSION['usuario_id'] = $usuario['id'];
                         $_SESSION['nombre']     = $usuario['nombre'];
-                        $_SESSION['apellido']   = $usuario['apellido'];
+                        $_SESSION['apellido']   = trim(($usuario['ap_paterno'] ?? '') . ' ' . ($usuario['ap_materno'] ?? '')) ?: ($usuario['apellido'] ?? '');
                         $_SESSION['rol']        = $usuario['rol'];
 
                         switch ($usuario['rol']) {
@@ -81,12 +83,14 @@ class AuthController {
         $errores = [];
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $campos = ['nombre', 'apellido', 'ci', 'telefono', 'correo', 'fecha_nac', 'direccion', 'ocupacion', 'matricula'];
+            $campos = ['nombre', 'ap_paterno', 'ap_materno', 'ci', 'telefono', 'correo', 'fecha_nac', 'direccion', 'ocupacion', 'matricula'];
             foreach ($campos as $c) {
                 $old[$c] = trim($_POST[$c] ?? '');
             }
             $old['nombre']   = preg_replace('/\s+/', ' ', $old['nombre']);
-            $old['apellido'] = preg_replace('/\s+/', ' ', $old['apellido']);
+            $old['ap_paterno'] = preg_replace('/\s+/', ' ', $old['ap_paterno']);
+            $old['ap_materno'] = preg_replace('/\s+/', ' ', $old['ap_materno']);
+            $old['direccion'] = preg_replace('/\s+/', ' ', $old['direccion']);
             $old['ci']       = strtoupper($old['ci']);
             $old['terminos'] = !empty($_POST['terminos']) ? '1' : '';
 
@@ -94,11 +98,17 @@ class AuthController {
             $clave2 = $_POST['clave2'] ?? '';
             extract($old, EXTR_SKIP);
 
-            foreach (['nombre' => 'Nombre', 'apellido' => 'Apellido'] as $k => $et) {
+            foreach (['nombre' => 'Nombre', 'ap_paterno' => 'Apellido paterno'] as $k => $et) {
                 $len = mb_strlen($old[$k]);
                 if ($old[$k] === '')                                   $errores[$k] = "Ingresa tu " . strtolower($et) . ".";
                 elseif ($len < 2 || $len > 40)                         $errores[$k] = "$et: entre 2 y 40 caracteres.";
                 elseif (!preg_match(self::REGEX_NOMBRE, $old[$k]))     $errores[$k] = "$et: solo letras y espacios.";
+            }
+
+            if ($old['ap_materno'] !== '') {
+                $lenM = mb_strlen($old['ap_materno']);
+                if ($lenM < 2 || $lenM > 40)                           $errores['ap_materno'] = 'Apellido materno: entre 2 y 40 caracteres.';
+                elseif (!preg_match(self::REGEX_NOMBRE, $old['ap_materno'])) $errores['ap_materno'] = 'Apellido materno: solo letras y espacios.';
             }
 
             if ($ci === '')                                            $errores['ci'] = 'Ingresa tu CI.';
@@ -124,9 +134,7 @@ class AuthController {
             if ($ocupacion === '')                                     $errores['ocupacion'] = 'Ingresa tu ocupación.';
             elseif ($lo < 3 || $lo > 50 || !preg_match('/^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ .,\-]+$/u', $ocupacion))
                                                                        $errores['ocupacion'] = 'Ocupación inválida (3 a 50 letras).';
-            $ld = mb_strlen($direccion);
-            if ($direccion === '')                                     $errores['direccion'] = 'Ingresa tu dirección.';
-            elseif ($ld < 5 || $ld > 150)                              $errores['direccion'] = 'La dirección debe tener entre 5 y 150 caracteres.';
+            if ($errDir = Validador::direccion($direccion))            $errores['direccion'] = $errDir;
             if ($matricula === '')                                     $errores['matricula'] = 'Ingresa tu número de matrícula.';
             elseif (!preg_match('/^[A-Za-z0-9\-]{3,20}$/', $matricula)) $errores['matricula'] = 'Matrícula inválida (3 a 20 letras, números o guiones).';
 
@@ -191,7 +199,7 @@ class AuthController {
 
             try {
                 UsuarioModel::registrar(
-                    $nombre, $apellido, $ci, $telefono, $correo,
+                    $nombre, $ap_paterno, ($ap_materno !== '' ? $ap_materno : null), $ci, $telefono, $correo,
                     $clave, $fecha_nac, $direccion, $matricula,
                     $ocupacion, $foto_nombre
                 );
@@ -206,6 +214,230 @@ class AuthController {
         }
 
         $this->render('register', $old, $errores);
+    }
+
+    // ================================================================
+    //  RECUPERACIÓN DE CUENTA (3 pasos: correo -> código -> nueva clave)
+    // ================================================================
+
+    private function csrfToken(): string {
+        if (empty($_SESSION['rec_csrf'])) {
+            $_SESSION['rec_csrf'] = bin2hex(random_bytes(16));
+        }
+        return $_SESSION['rec_csrf'];
+    }
+
+    private function csrfValido(): bool {
+        $token = $_POST['csrf'] ?? '';
+        return is_string($token) && !empty($_SESSION['rec_csrf']) && hash_equals($_SESSION['rec_csrf'], $token);
+    }
+
+    private function renderRecuperar(int $paso, array $datos = []): void {
+        $csrf       = $this->csrfToken();
+        $error      = $datos['error']   ?? '';
+        $info       = $datos['info']    ?? '';
+        $errores    = $datos['errores'] ?? [];
+        $old        = $datos['old']     ?? [];
+        $correoMask = RecuperacionModel::enmascararCorreo((string)($_SESSION['rec_correo'] ?? ''));
+        $espera     = max(0, (int)($_SESSION['rec_envio'] ?? 0) + RecuperacionModel::REENVIO_SEG - time());
+        $minutos    = intdiv(RecuperacionModel::VIGENCIA_SEG, 60);
+        require __DIR__ . '/../views/auth/recuperar.php';
+    }
+
+    private function irA(string $accion): void {
+        header('Location: index.php?controller=auth&action=' . $accion);
+        exit();
+    }
+
+    /**
+     * Genera y envía el código al correo. Devuelve un mensaje de error ('' si todo salió bien).
+     * Si el correo no existe o la cuenta está desactivada NO se envía nada, pero la respuesta es la
+     * misma: así nadie puede averiguar qué correos están registrados.
+     */
+    private function emitirCodigo(string $correo): string {
+        $_SESSION['rec_uid']    = null;
+        $_SESSION['rec_fallos'] = 0;
+
+        try {
+            $usuario = UsuarioModel::buscarParaRecuperar($correo);
+            if ($usuario && (int)$usuario['estado'] === 1) {
+                $uid = (int)$usuario['id'];
+                $_SESSION['rec_uid'] = $uid;
+
+                $codigo = RecuperacionModel::emitir($uid, time());
+                if ($codigo !== null) {
+                    $enviado = CorreoService::enviarCodigoRecuperacion(
+                        (string)$usuario['correo'],
+                        (string)$usuario['nombre'],
+                        $codigo,
+                        intdiv(RecuperacionModel::VIGENCIA_SEG, 60)
+                    );
+                    if (!$enviado) {
+                        RecuperacionModel::anular($uid);
+                        return 'No pudimos enviar el correo en este momento. Intenta de nuevo en unos minutos.';
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('Recuperación error: ' . $e->getMessage());
+            return 'No se pudo procesar la solicitud. Intenta nuevamente en unos segundos.';
+        }
+
+        $_SESSION['rec_envio'] = time();
+        return '';
+    }
+
+    /** Paso 1: el usuario escribe su correo y se le envía un código. */
+    public function recuperar(): void {
+        $error = '';
+        $old   = [];
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $correo = trim((string)($_POST['correo'] ?? ''));
+            $old['correo'] = $correo;
+
+            if (!$this->csrfValido()) {
+                $error = 'La sesión expiró. Intenta de nuevo.';
+            } elseif ($correo === '') {
+                $error = 'Ingresa tu correo.';
+            } elseif (mb_strlen($correo) > 120 || !filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+                $error = 'Correo electrónico inválido.';
+            } else {
+                $error = $this->emitirCodigo($correo);
+                if ($error === '') {
+                    $_SESSION['rec_correo'] = $correo;
+                    unset($_SESSION['rec_ok_uid'], $_SESSION['rec_ok_exp']);
+                    $this->irA('codigo');
+                }
+            }
+        }
+
+        $this->renderRecuperar(1, ['error' => $error, 'old' => $old]);
+    }
+
+    /** Paso 2: el usuario escribe el código que le llegó al correo (o pide uno nuevo). */
+    public function codigo(): void {
+        if (empty($_SESSION['rec_correo'])) {
+            $this->irA('recuperar');
+        }
+
+        $error = '';
+        $info  = '';
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!$this->csrfValido()) {
+                $error = 'La sesión expiró. Intenta de nuevo.';
+            } elseif (($_POST['accion'] ?? '') === 'reenviar') {
+                $espera = (int)($_SESSION['rec_envio'] ?? 0) + RecuperacionModel::REENVIO_SEG - time();
+                if ($espera > 0) {
+                    $error = "Espera {$espera} segundos para pedir otro código.";
+                } else {
+                    $error = $this->emitirCodigo((string)$_SESSION['rec_correo']);
+                    if ($error === '') {
+                        $info = 'Te enviamos un nuevo código. Revisa también la carpeta de spam.';
+                    }
+                }
+            } else {
+                $codigo = (string)preg_replace('/\D+/', '', (string)($_POST['codigo'] ?? ''));
+                $fallos = (int)($_SESSION['rec_fallos'] ?? 0);
+                $edad   = time() - (int)($_SESSION['rec_envio'] ?? 0);
+
+                if (!preg_match('/^\d{6}$/', $codigo)) {
+                    $error = 'Ingresa los 6 dígitos del código.';
+                } elseif ($fallos >= RecuperacionModel::MAX_INTENTOS) {
+                    $error = 'Superaste los intentos permitidos. Solicita un código nuevo.';
+                } elseif ($edad > RecuperacionModel::VIGENCIA_SEG) {
+                    $error = 'El código venció. Solicita uno nuevo.';
+                } else {
+                    $uid = (int)($_SESSION['rec_uid'] ?? 0);
+                    $res = ['estado' => 'invalido', 'restantes' => 0];
+
+                    if ($uid > 0) {
+                        try {
+                            $res = RecuperacionModel::verificar($uid, $codigo, time());
+                        } catch (Throwable $e) {
+                            error_log('Recuperación verificar error: ' . $e->getMessage());
+                            $res = null;
+                            $error = 'No se pudo verificar el código. Intenta nuevamente.';
+                        }
+                    }
+
+                    if ($res !== null) {
+                        if ($res['estado'] === 'ok') {
+                            session_regenerate_id(true);
+                            $_SESSION['rec_ok_uid'] = $uid;
+                            $_SESSION['rec_ok_exp'] = time() + RecuperacionModel::VENTANA_CLAVE_SEG;
+                            $this->irA('nuevaClave');
+                        }
+
+                        if ($res['estado'] === 'vencido') {
+                            $error = 'El código venció. Solicita uno nuevo.';
+                        } elseif ($res['estado'] === 'bloqueado') {
+                            $_SESSION['rec_fallos'] = RecuperacionModel::MAX_INTENTOS;
+                            $error = 'Superaste los intentos permitidos. Solicita un código nuevo.';
+                        } else {
+                            $_SESSION['rec_fallos'] = $fallos + 1;
+                            $restantes = RecuperacionModel::MAX_INTENTOS - $_SESSION['rec_fallos'];
+                            $error = $restantes > 0
+                                ? "Código incorrecto. Te quedan {$restantes} " . ($restantes === 1 ? 'intento.' : 'intentos.')
+                                : 'Superaste los intentos permitidos. Solicita un código nuevo.';
+                        }
+                    }
+                }
+            }
+        }
+
+        $this->renderRecuperar(2, ['error' => $error, 'info' => $info]);
+    }
+
+    /** Paso 3: con el código ya validado, el usuario elige su nueva contraseña. */
+    public function nuevaClave(): void {
+        $uid = (int)($_SESSION['rec_ok_uid'] ?? 0);
+        if ($uid <= 0 || (int)($_SESSION['rec_ok_exp'] ?? 0) < time()) {
+            unset($_SESSION['rec_ok_uid'], $_SESSION['rec_ok_exp']);
+            $this->irA('recuperar');
+        }
+
+        $error   = '';
+        $errores = [];
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!$this->csrfValido()) {
+                $error = 'La sesión expiró. Intenta de nuevo.';
+            } else {
+                $clave  = (string)($_POST['clave']  ?? '');
+                $clave2 = (string)($_POST['clave2'] ?? '');
+                $errores = UsuarioModel::validarClaveNueva($clave, $clave2);
+
+                if ($errores) {
+                    $error = 'Revisa los campos marcados en rojo.';
+                } else {
+                    try {
+                        $ok = UsuarioModel::actualizarClave($uid, $clave);
+                    } catch (Throwable $e) {
+                        error_log('Recuperación cambio de clave error: ' . $e->getMessage());
+                        $ok = false;
+                    }
+
+                    if ($ok) {
+                        try {
+                            RecuperacionModel::anular($uid);
+                        } catch (Throwable $e) {
+                            error_log('Recuperación anular error: ' . $e->getMessage());
+                        }
+                        foreach (['rec_correo', 'rec_uid', 'rec_envio', 'rec_fallos', 'rec_ok_uid', 'rec_ok_exp', 'rec_csrf'] as $k) {
+                            unset($_SESSION[$k]);
+                        }
+                        session_regenerate_id(true);
+                        header('Location: index.php?controller=auth&action=login&clave=ok');
+                        exit();
+                    }
+                    $error = 'No se pudo actualizar la contraseña. Intenta nuevamente.';
+                }
+            }
+        }
+
+        $this->renderRecuperar(3, ['error' => $error, 'errores' => $errores]);
     }
 
     public function logout(): void {

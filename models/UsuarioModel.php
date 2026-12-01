@@ -33,6 +33,34 @@ class UsuarioModel {
         return $usuario;
     }
 
+    public static function buscarParaRecuperar(string $correo): array|false {
+        $conexion = conexion::conectar();
+        $stmt = $conexion->prepare("SELECT id, nombre, correo, estado FROM usuario WHERE correo = :correo LIMIT 1");
+        $stmt->execute([':correo' => $correo]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    /** Cambia la contraseña de un usuario activo (se guarda siempre con hash). */
+    public static function actualizarClave(int $id, string $clave): bool {
+        $conexion = conexion::conectar();
+        $stmt = $conexion->prepare("UPDATE usuario SET clave = :clave WHERE id = :id AND estado = 1");
+        $stmt->execute([':clave' => password_hash($clave, PASSWORD_DEFAULT), ':id' => $id]);
+        return $stmt->rowCount() === 1;
+    }
+
+    public static function validarClaveNueva(string $clave, string $clave2): array {
+        $errores = [];
+        if (strlen($clave) < 8 || strlen($clave) > 72) {
+            $errores['clave'] = 'La contraseña debe tener entre 8 y 72 caracteres.';
+        } elseif (!preg_match('/[A-Za-z]/', $clave) || !preg_match('/\d/', $clave)) {
+            $errores['clave'] = 'La contraseña debe incluir al menos una letra y un número.';
+        }
+        if ($clave2 === '' || $clave !== $clave2) {
+            $errores['clave2'] = 'Las contraseñas no coinciden.';
+        }
+        return $errores;
+    }
+
     public static function findById($id) {
         $conexion = conexion::conectar();
         $sql  = "SELECT * FROM vw_usuarios_roles WHERE id = :id LIMIT 1";
@@ -59,12 +87,13 @@ class UsuarioModel {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public static function registrar(string $nombre, string $apellido, string $ci,
+    public static function registrar(string $nombre, string $ap_paterno, ?string $ap_materno, string $ci,
                                       string $telefono, string $correo, string $clave,
                                       ?string $fecha_nac, string $direccion, ?string $matricula,
                                       ?string $ocupacion, ?string $foto,
                                       string $rol = 'paciente', ?int $especialidadId = null): int {
         $rolBD = self::nombreRolBD($rol);
+        $ap_materno = ($ap_materno !== null && trim($ap_materno) !== '') ? trim($ap_materno) : null;
         if (!in_array($rolBD, self::ROLES_BD, true)) {
             throw new InvalidArgumentException('Rol inválido.');
         }
@@ -76,50 +105,52 @@ class UsuarioModel {
         $claveHash = password_hash($clave, PASSWORD_DEFAULT);
         $fecha_nac = ($fecha_nac !== null && $fecha_nac !== '') ? $fecha_nac : null;
 
-        try {
-            $conexion->beginTransaction();
+        $stmt = $conexion->prepare(
+            "CALL sp_registrar_usuario(:nombre, :ap_paterno, :ap_materno, :ci, :telefono, :correo, :clave, :fecha_nac,
+                                       :direccion, :matricula, :ocupacion, :foto, :rol, :esp, @nuevo_id)"
+        );
+        $stmt->execute([
+            ':nombre'    => $nombre,
+            ':ap_paterno' => $ap_paterno,
+            ':ap_materno' => $ap_materno,
+            ':ci'        => $ci,
+            ':telefono'  => $telefono,
+            ':correo'    => $correo,
+            ':clave'     => $claveHash,
+            ':fecha_nac' => $fecha_nac,
+            ':direccion' => $direccion,
+            ':matricula' => ($matricula !== null && $matricula !== '') ? $matricula : null,
+            ':ocupacion' => ($ocupacion !== null && $ocupacion !== '') ? $ocupacion : null,
+            ':foto'      => $foto,
+            ':rol'       => $rolBD,
+            ':esp'       => $especialidadId,
+        ]);
+        $stmt->closeCursor();
 
-            $sql = "INSERT INTO usuario
-                        (rol_id, ci, nombre, apellido, correo, clave, telefono,
-                         fecha_nac, direccion, foto, estado)
-                    VALUES
-                        ((SELECT id FROM rol WHERE nombre = :rol), :ci, :nombre, :apellido,
-                         :correo, :clave, :telefono, :fecha_nac, :direccion, :foto, 1)";
-            $stmt = $conexion->prepare($sql);
-            $stmt->execute([
-                ':rol'       => $rolBD,
-                ':ci'        => $ci,
-                ':nombre'    => $nombre,
-                ':apellido'  => $apellido,
-                ':correo'    => $correo,
-                ':clave'     => $claveHash,
-                ':telefono'  => $telefono,
-                ':fecha_nac' => $fecha_nac,
-                ':direccion' => $direccion,
-                ':foto'      => $foto,
-            ]);
-            $nuevoId = (int)$conexion->lastInsertId();
+        return (int)$conexion->query("SELECT @nuevo_id")->fetchColumn();
+    }
 
-            self::crearSubtipo($conexion, $nuevoId, $rolBD, $matricula, $ocupacion, $especialidadId);
-
-            $conexion->commit();
-            return $nuevoId;
-        } catch (Exception $e) {
-            if ($conexion->inTransaction()) {
-                $conexion->rollBack();
-            }
-            throw $e;
+    private static function idOcupacion(PDO $conexion, $nombre): ?int {
+        $nombre = trim((string)$nombre);
+        if ($nombre === '') {
+            return null;
         }
+        $conexion->prepare("INSERT IGNORE INTO ocupacion (nombre) VALUES (:nombre)")
+                 ->execute([':nombre' => $nombre]);
+        $sel = $conexion->prepare("SELECT id FROM ocupacion WHERE nombre = :nombre");
+        $sel->execute([':nombre' => $nombre]);
+        $id = $sel->fetchColumn();
+        return $id === false ? null : (int)$id;
     }
 
     private static function crearSubtipo(PDO $conexion, int $id, string $rolBD,
                                          $matricula = null, $ocupacion = null, $especialidadId = null): void {
         switch ($rolBD) {
             case 'paciente':
-                $stmt = $conexion->prepare("INSERT INTO paciente (usuario_id, ocupacion) VALUES (:id, :ocupacion)");
+                $stmt = $conexion->prepare("INSERT INTO paciente (usuario_id, ocupacion_id) VALUES (:id, :ocupacion_id)");
                 $stmt->execute([
-                    ':id'        => $id,
-                    ':ocupacion' => ($ocupacion !== null && $ocupacion !== '') ? $ocupacion : null,
+                    ':id'           => $id,
+                    ':ocupacion_id' => self::idOcupacion($conexion, $ocupacion),
                 ]);
                 break;
 
@@ -143,10 +174,11 @@ class UsuarioModel {
         }
     }
 
-    public static function actualizar($id, $nombre, $apellido, $ci, $correo,
+    public static function actualizar($id, $nombre, $ap_paterno, $ap_materno, $ci, $correo,
                                        $rol, $matricula, $telefono = null, $direccion = null,
                                        $especialidadId = null) {
         $rolNuevo = self::nombreRolBD($rol);
+        $ap_materno = ($ap_materno !== null && trim((string)$ap_materno) !== '') ? trim((string)$ap_materno) : null;
         if (!in_array($rolNuevo, self::ROLES_BD, true)) {
             throw new InvalidArgumentException('Rol inválido.');
         }
@@ -164,7 +196,7 @@ class UsuarioModel {
             }
 
             $sql  = "UPDATE usuario
-                     SET nombre = :nombre, apellido = :apellido, ci = :ci,
+                     SET nombre = :nombre, ap_paterno = :ap_paterno, ap_materno = :ap_materno, ci = :ci,
                          correo = :correo,
                          rol_id = (SELECT id FROM rol WHERE nombre = :rol),
                          telefono  = COALESCE(:telefono, telefono),
@@ -174,7 +206,8 @@ class UsuarioModel {
             $stmt->execute([
                 ':id'        => $id,
                 ':nombre'    => $nombre,
-                ':apellido'  => $apellido,
+                ':ap_paterno' => $ap_paterno,
+                ':ap_materno' => $ap_materno,
                 ':ci'        => $ci,
                 ':correo'    => $correo,
                 ':rol'       => $rolNuevo,
@@ -207,18 +240,20 @@ class UsuarioModel {
         }
     }
 
-    public static function actualizarPaciente($id, $nombre, $apellido, $ci,
+    public static function actualizarPaciente($id, $nombre, $ap_paterno, $ap_materno, $ci,
                                                $fecha_nac, $telefono, $direccion) {
         $conexion = conexion::conectar();
         $fecha_nac = ($fecha_nac !== null && $fecha_nac !== '') ? $fecha_nac : null;
+        $ap_materno = ($ap_materno !== null && trim((string)$ap_materno) !== '') ? trim((string)$ap_materno) : null;
         $sql  = "UPDATE usuario
-                 SET nombre = :nombre, apellido = :apellido, ci = :ci,
+                 SET nombre = :nombre, ap_paterno = :ap_paterno, ap_materno = :ap_materno, ci = :ci,
                      fecha_nac = :fecha_nac, telefono = :telefono, direccion = :direccion
                  WHERE id = :id";
         $stmt = $conexion->prepare($sql);
         $stmt->bindParam(':id',        $id);
         $stmt->bindParam(':nombre',    $nombre);
-        $stmt->bindParam(':apellido',  $apellido);
+        $stmt->bindParam(':ap_paterno', $ap_paterno);
+        $stmt->bindParam(':ap_materno', $ap_materno);
         $stmt->bindParam(':ci',        $ci);
         $stmt->bindParam(':fecha_nac', $fecha_nac);
         $stmt->bindParam(':telefono',  $telefono);
@@ -226,13 +261,15 @@ class UsuarioModel {
         return $stmt->execute();
     }
 
+    /** Activa/desactiva una cuenta con el procedimiento almacenado sp_cambiar_estado_usuario. */
     public static function cambiarEstado($id, $estado) {
         $conexion = conexion::conectar();
-        $sql  = "UPDATE usuario SET estado = :estado WHERE id = :id";
-        $stmt = $conexion->prepare($sql);
-        $stmt->bindParam(':estado', $estado);
-        $stmt->bindParam(':id',     $id);
-        return $stmt->execute();
+        $stmt = $conexion->prepare("CALL sp_cambiar_estado_usuario(:id, :estado, @resultado)");
+        $stmt->bindValue(':id',     (int)$id,     PDO::PARAM_INT);
+        $stmt->bindValue(':estado', (int)$estado, PDO::PARAM_INT);
+        $stmt->execute();
+        $stmt->closeCursor();
+        return $conexion->query("SELECT @resultado")->fetchColumn() === 'ok';
     }
 
     public static function existeUsuario($ci, $correo, $telefono) {
@@ -356,6 +393,9 @@ class UsuarioModel {
             ':titulo'      => $titulo,
             ':mensaje'     => $mensaje,
         ]);
+
+        require_once __DIR__ . '/WhatsAppService.php';
+        WhatsAppService::notificarPaciente((int)$pacienteId, (string)$titulo, (string)$mensaje);
     }
 }
 ?>

@@ -67,7 +67,12 @@
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-center">
-                                    <?php if(!$atendido): ?>
+                                    <?php if(!$atendido && $c['fecha'] > date('Y-m-d')): ?>
+                                        <button class="btn btn-light btn-sm text-muted border fw-bold" style="font-size:0.8rem;" disabled
+                                                title="Podrás atenderla el <?= date('d/m/Y', strtotime($c['fecha'])) ?>">
+                                            Aún no
+                                        </button>
+                                    <?php elseif(!$atendido): ?>
                                         <a href="index.php?controller=medico&action=atenderCita&id=<?= $c['id'] ?>" class="btn btn-atender shadow-sm">
                                             Atender
                                         </a>

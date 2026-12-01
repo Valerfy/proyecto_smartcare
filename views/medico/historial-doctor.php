@@ -110,6 +110,9 @@
 
     <td>
         <?= htmlspecialchars($h['presion_arterial'] ?? '—') ?>
+        <?php if ($pa = Validador::clasificarPresion($h['presion_arterial'] ?? '')): ?>
+            <br><span class="badge text-bg-<?= $pa['clase'] ?>"><?= $pa['etiqueta'] ?></span>
+        <?php endif; ?>
     </td>
 
     <td>
