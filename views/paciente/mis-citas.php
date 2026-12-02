@@ -76,7 +76,7 @@
                         <?php foreach ($todas_citas as $c):
                             $badge = match($c['estado']) {
                                 'confirmada', 'completada' => 'bg-success',
-                                'pendiente'                => 'bg-warning text-dark',
+                                'pendiente', 'pendiente_aceptacion' => 'bg-warning text-dark',
                                 'programada'               => 'bg-primary',
                                 'cancelada'                => 'bg-danger',
                                 default                    => 'bg-secondary'
@@ -89,7 +89,7 @@
                             <td><?= htmlspecialchars($c['medico']) ?></td>
                             <td>
                                 <span class="badge <?= $badge ?> rounded-pill">
-                                    <?= ucfirst($c['estado']) ?>
+                                    <?= $c['estado'] === 'pendiente_aceptacion' ? 'Reasignada (por confirmar)' : ucfirst($c['estado']) ?>
                                 </span>
                             </td>
                             <td>

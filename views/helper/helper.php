@@ -174,7 +174,7 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
                     <td><?= htmlspecialchars(trim(($c['medico_nombre'] ?? '') . ' ' . ($c['medico_apellido'] ?? ''))) ?: 'Sin nombre' ?></td>
 
                     <td><?= htmlspecialchars($c['motivo'] ?: '-') ?></td>
-                    <td><span class="estado <?= htmlspecialchars($c['estado']) ?>"><?= ucfirst($c['estado']) ?></span></td>
+                    <td><span class="estado <?= htmlspecialchars($c['estado']) ?>"><?= ucfirst(str_replace('_', ' ', $c['estado'])) ?></span></td>
                     <td>
                         <select onchange="cambiarEstado(<?= $c['id'] ?>, this.value, '<?= htmlspecialchars($fecha_filtro) ?>')"
                                 style="padding:6px; border-radius:6px; width:auto;">
@@ -208,7 +208,7 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
                     <td><?= substr($c['hora'], 0, 5) ?></td>
                     <td><?= htmlspecialchars($c['paciente_nombre'] . ' ' . $c['paciente_apellido']) ?></td>
                     <td><?= htmlspecialchars(trim(($c['medico_nombre'] ?? '') . ' ' . ($c['medico_apellido'] ?? ''))) ?: 'Sin nombre' ?></td>
-                    <td><span class="estado <?= htmlspecialchars($c['estado']) ?>"><?= ucfirst($c['estado']) ?></span></td>
+                    <td><span class="estado <?= htmlspecialchars($c['estado']) ?>"><?= ucfirst(str_replace('_', ' ', $c['estado'])) ?></span></td>
                     <td>
                         <a href="index.php?controller=helper&action=ficha&id=<?= $c['id'] ?>"
                            target="_blank" class="btn-primary" style="padding:6px 12px; font-size:13px; text-decoration:none;">

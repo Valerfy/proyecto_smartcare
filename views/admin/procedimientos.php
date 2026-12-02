@@ -123,7 +123,7 @@ $maxFilas = 500;
                                     <td><?= (int)$c['cita_id'] ?></td>
                                     <td><?= $h(date('d/m/Y', strtotime($c['fecha']))) ?></td>
                                     <td><?= $h(substr($c['hora'], 0, 5)) ?></td>
-                                    <td><span class="badge <?= $colorEstado[$c['estado']] ?? 'bg-secondary' ?>"><?= $h(ucfirst($c['estado'])) ?></span></td>
+                                    <td><span class="badge <?= $colorEstado[$c['estado']] ?? 'bg-secondary' ?>"><?= $h(ucfirst(str_replace('_', ' ', $c['estado']))) ?></span></td>
                                     <td><?= $h($c['paciente']) ?></td>
                                     <td><?= $h($c['ci']) ?></td>
                                     <td><?= $h($c['medico']) ?></td>

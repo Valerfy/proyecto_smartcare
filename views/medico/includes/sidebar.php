@@ -4,6 +4,24 @@ $apellido      = $_SESSION['apellido'] ?? '';
 $fotoSidebar   = $foto ?? 'https://cdn-icons-png.flaticon.com/512/3774/3774299.png';
 $especialidad  = $medico['especialidad'] ?? 'Médico';
 $horario       = $medico['horario'] ?? '';
+$accionActual  = $_GET['action'] ?? 'index';
+
+// Citas reasignadas que esperan respuesta del médico (contador del menú)
+$pendReasignadas = 0;
+try {
+    if (!class_exists('CitaModel')) {
+        require_once __DIR__ . '/../../../models/CitaModel.php';
+    }
+    $idMedicoMenu = (int)($medico['medico_id'] ?? $_SESSION['usuario_id'] ?? 0);
+    if ($idMedicoMenu > 0) {
+        $pendReasignadas = CitaModel::contarPendientesAceptacion($idMedicoMenu);
+    }
+} catch (Throwable $e) {
+    $pendReasignadas = 0;
+}
+$activo = function (array $acciones) use ($accionActual): string {
+    return in_array($accionActual, $acciones, true) ? ' active' : '';
+};
 ?>
 
 <nav class="sidebar d-flex flex-column" id="sidebar">
@@ -36,49 +54,53 @@ $horario       = $medico['horario'] ?? '';
     <ul class="nav flex-column px-2 flex-grow-1">
 
         <li class="nav-item">
-            <a class="nav-link menu-link" href="index.php?controller=medico&action=index">
+            <a class="nav-link menu-link<?= $activo(['index']) ?>" href="index.php?controller=medico&action=index">
                 <i class="bi bi-speedometer2"></i>
                 <span>Dashboard</span>
             </a>
         </li>
 
         <li class="nav-item">
-            <a class="nav-link menu-link" href="index.php?controller=medico&action=citas">
-                <i class="bi bi-calendar-check-fill"></i>
-                <span>Mis Citas</span>
+            <a class="nav-link menu-link<?= $activo(['citasPendientes', 'responderReasignacion']) ?>"
+               href="index.php?controller=medico&action=citasPendientes">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Citas reasignadas</span>
+                <?php if ($pendReasignadas > 0): ?>
+                    <span class="badge rounded-pill bg-danger ms-auto"><?= (int)$pendReasignadas ?></span>
+                <?php endif; ?>
             </a>
         </li>
 
         <li class="nav-item">
-            <a class="nav-link menu-link" href="index.php?controller=medico&action=horarios">
+            <a class="nav-link menu-link<?= $activo(['horarios']) ?>" href="index.php?controller=medico&action=horarios">
                 <i class="bi bi-clock-history"></i>
                 <span>Mis Horarios</span>
             </a>
         </li>
 
         <li class="nav-item">
-            <a class="nav-link menu-link" href="index.php?controller=medico&action=misPacientes">
+            <a class="nav-link menu-link<?= $activo(['misPacientes']) ?>" href="index.php?controller=medico&action=misPacientes">
                 <i class="bi bi-people-fill"></i>
                 <span>Mis Pacientes</span>
             </a>
         </li>
 
         <li class="nav-item">
-            <a class="nav-link menu-link" href="index.php?controller=medico&action=historial">
+            <a class="nav-link menu-link<?= $activo(['historial']) ?>" href="index.php?controller=medico&action=historial">
                 <i class="bi bi-journal-medical"></i>
                 <span>Historial Clínico</span>
             </a>
         </li>
 
         <li class="nav-item">
-            <a class="nav-link menu-link" href="index.php?controller=medico&action=reportes">
+            <a class="nav-link menu-link<?= $activo(['reportes']) ?>" href="index.php?controller=medico&action=reportes">
                 <i class="bi bi-bar-chart-fill"></i>
                 <span>Reportes</span>
             </a>
         </li>
 
         <li class="nav-item">
-            <a class="nav-link menu-link" href="index.php?controller=medico&action=perfil">
+            <a class="nav-link menu-link<?= $activo(['perfil']) ?>" href="index.php?controller=medico&action=perfil">
                 <i class="bi bi-person-circle"></i>
                 <span>Mi Perfil</span>
             </a>

@@ -1,6 +1,17 @@
 <?php
 // Barra lateral del administrador. Variables esperadas: $userData, $fotoActual, $seccion.
 $seccion = $seccion ?? 'usuarios';
+
+// Respuestas de médicos sin leer (aceptar / rechazar reasignaciones)
+$notifAdminSinLeer = 0;
+try {
+    if (!class_exists('NotificacionAdminModel')) {
+        require_once __DIR__ . '/../../../models/NotificacionAdminModel.php';
+    }
+    $notifAdminSinLeer = NotificacionAdminModel::contarNoLeidas();
+} catch (Throwable $e) {
+    $notifAdminSinLeer = 0;
+}
 $enlaces = [
     'usuarios'       => ['index',             'bi-people-fill',      'Usuarios'],
     'solicitudes'    => ['solicitudesHorario','bi-calendar2-week',   'Solicitudes horario'],
@@ -25,6 +36,9 @@ $enlaces = [
         <a href="index.php?controller=admin&action=<?= $accion ?>"
            class="<?= $seccion === $clave ? 'active' : '' ?>">
             <i class="bi <?= $icono ?>"></i> <?= $texto ?>
+            <?php if ($clave === 'reasignar' && $notifAdminSinLeer > 0): ?>
+                <span class="badge rounded-pill bg-danger ms-1"><?= (int)$notifAdminSinLeer ?></span>
+            <?php endif; ?>
         </a>
     <?php endforeach; ?>
     <a href="index.php?controller=auth&action=logout" class="mt-auto text-danger">

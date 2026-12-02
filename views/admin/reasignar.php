@@ -29,8 +29,42 @@ $h = function ($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UT
         <p class="texto-suave mb-4">
             Si un médico se enferma, sale de vacaciones o deja el hospital, aquí puedes pasar sus citas futuras a
             otro médico <strong>de la misma especialidad</strong> que atienda ese día y esa hora. La fecha y la hora no
-            cambian y al paciente le llega una notificación.
+            cambian y al paciente le llega una notificación. El médico nuevo debe <strong>aceptar</strong> la cita desde su panel.
         </p>
+
+        <?php if (!empty($notificaciones)):
+            $sinLeer = count(array_filter($notificaciones, function ($n) { return !(int)$n['leida']; }));
+            $iconoTipo = ['exito' => 'bi-check-circle-fill text-success', 'advertencia' => 'bi-exclamation-triangle-fill text-warning',
+                          'peligro' => 'bi-x-circle-fill text-danger', 'info' => 'bi-info-circle-fill text-info'];
+        ?>
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-bell me-2"></i>Respuestas de los médicos
+                    <?php if ($sinLeer): ?><span class="badge rounded-pill bg-danger ms-1"><?= $sinLeer ?> nueva(s)</span><?php endif; ?>
+                </span>
+                <?php if ($sinLeer): ?>
+                <form method="POST" action="index.php?controller=admin&action=marcarNotificaciones" class="m-0">
+                    <button type="submit" class="btn btn-sm btn-outline-light"><i class="bi bi-check2-all"></i> Marcar como leídas</button>
+                </form>
+                <?php endif; ?>
+            </div>
+            <div class="card-body pt-3 text-light">
+                <?php foreach ($notificaciones as $n): ?>
+                    <div class="d-flex gap-3 py-2 border-bottom border-secondary <?= (int)$n['leida'] ? 'opacity-75' : '' ?>">
+                        <i class="bi <?= $iconoTipo[$n['tipo']] ?? $iconoTipo['info'] ?> fs-5"></i>
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold text-white">
+                                <?= $h($n['titulo']) ?>
+                                <?php if (!(int)$n['leida']): ?><span class="badge bg-danger ms-1">Nueva</span><?php endif; ?>
+                            </div>
+                            <div class="small" style="color:#e2e8f0"><?= $h($n['mensaje']) ?></div>
+                            <div class="texto-suave small"><?= date('d/m/Y H:i', strtotime($n['creado_en'])) ?></div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php endif; ?>
 
         <?php if ($ok !== null): ?>
             <div class="alert alert-<?= $fallo ? 'warning' : 'success' ?>">
@@ -118,6 +152,32 @@ $h = function ($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UT
                     <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-left-right"></i> Reasignar citas</button>
                 </form>
                 <?php endif; ?>
+            </div>
+        </div>
+        <?php endif; ?>
+        <?php if (!empty($pendientesAceptacion)): ?>
+        <div class="card mt-4">
+            <div class="card-header"><i class="bi bi-hourglass-split me-2"></i>Reasignaciones esperando respuesta del médico (<?= count($pendientesAceptacion) ?>)</div>
+            <div class="card-body pt-3 text-light">
+                <div class="table-responsive">
+                    <table class="table tabla-oscura table-hover align-middle mb-0">
+                        <thead>
+                            <tr><th>Fecha</th><th>Hora</th><th>Paciente</th><th>Antes con</th><th>Ahora con (debe aceptar)</th></tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($pendientesAceptacion as $pa): ?>
+                            <tr>
+                                <td><?= date('d/m/Y', strtotime($pa['fecha'])) ?></td>
+                                <td><?= $h(substr($pa['hora'], 0, 5)) ?></td>
+                                <td><?= $h($pa['nombre'] . ' ' . $pa['apellido']) ?></td>
+                                <td><?= $h(trim(($pa['ant_nombre'] ?? '') . ' ' . ($pa['ant_apellido'] ?? '')) ?: '—') ?></td>
+                                <td><?= $h($pa['nuevo_nombre'] . ' ' . $pa['nuevo_apellido']) ?> <span class="badge bg-warning text-dark ms-1">Pendiente</span></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="texto-suave small mt-2 mb-0">Si el médico rechaza, la cita vuelve al médico anterior y aparecerá otra vez en su lista.</p>
             </div>
         </div>
         <?php endif; ?>
