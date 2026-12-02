@@ -1,20 +1,9 @@
 <?php
-/**
- * PRUEBA UNITARIA — Requerimiento: Inicio de sesión con acceso por rol
- *
- * Reproduce la lógica de AuthController::login() y UsuarioModel::autenticar()
- * (validaciones, password_verify, usuario desactivado, bloqueo tras 5 intentos
- * y redirección según el rol) SIN base de datos: el "usuario de la BD" se simula
- * con un arreglo.
- *
- * Ejecutar:  php tests/test_login.php
- */
 require_once __DIR__ . '/Prueba.php';
 
 const MAX_INTENTOS = 5;
 const BLOQUEO_SEG  = 60;
 
-/** Igual que UsuarioModel::autenticar(): devuelve el usuario o false. */
 function autenticar(?array $usuarioBD, string $clave) {
     if (!$usuarioBD || empty($usuarioBD['clave']) || !password_verify($clave, $usuarioBD['clave'])) {
         return false;
@@ -22,7 +11,6 @@ function autenticar(?array $usuarioBD, string $clave) {
     return $usuarioBD;
 }
 
-/** Igual que el switch de AuthController::login(). */
 function destinoPorRol(string $rol): string {
     switch ($rol) {
         case 'admin':         return 'index.php?controller=admin';
@@ -32,11 +20,6 @@ function destinoPorRol(string $rol): string {
     }
 }
 
-/**
- * Igual que el flujo de AuthController::login().
- * @param array $sesion  se pasa por referencia, como $_SESSION
- * @return array ['error' => string, 'redirige' => string|null]
- */
 function intentarLogin(string $correo, string $clave, ?array $usuarioBD, array &$sesion, int $ahora): array {
     $correo = trim($correo);
     $espera = ($sesion['login_bloqueo'] ?? 0) - $ahora;

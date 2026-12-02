@@ -2,12 +2,6 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/conexion.php';
 
-/**
- * Códigos de un solo uso para recuperar la contraseña.
- *  - El código tiene 6 dígitos y se guarda SOLO como hash (nunca en claro).
- *  - Vence a los 10 minutos y se bloquea tras 5 intentos fallidos.
- *  - Se limita cuántos códigos se pueden pedir (1 por minuto y 5 por hora por usuario).
- */
 class RecuperacionModel {
 
     public const CODIGO_DIGITOS    = 6;
@@ -19,11 +13,7 @@ class RecuperacionModel {
 
     private static bool $tablaLista = false;
 
-    // ------------------------------------------------------------------
-    //  Lógica pura (no necesita base de datos)
-    // ------------------------------------------------------------------
 
-    /** Código aleatorio de 6 dígitos (con ceros a la izquierda, ej. 004821). */
     public static function generarCodigo(): string {
         $max = (10 ** self::CODIGO_DIGITOS) - 1;
         return str_pad((string)random_int(0, $max), self::CODIGO_DIGITOS, '0', STR_PAD_LEFT);
@@ -37,10 +27,6 @@ class RecuperacionModel {
         return password_verify($codigo, $hash);
     }
 
-    /**
-     * Decide qué pasa con un intento sobre una fila de recuperacion_clave.
-     * @return string 'ok' | 'vencido' | 'bloqueado' | 'invalido'
-     */
     public static function evaluarIntento(array $fila, string $codigo, int $ahora): string {
         if ((int)$fila['usado'] === 1) {
             return 'invalido';
@@ -54,7 +40,6 @@ class RecuperacionModel {
         return self::codigoCoincide($codigo, (string)$fila['codigo_hash']) ? 'ok' : 'invalido';
     }
 
-    /** juan.perez@gmail.com -> j***@gmail.com */
     public static function enmascararCorreo(string $correo): string {
         $partes = explode('@', $correo, 2);
         if (count($partes) !== 2 || $partes[0] === '') {
@@ -63,11 +48,7 @@ class RecuperacionModel {
         return mb_substr($partes[0], 0, 1) . '***@' . $partes[1];
     }
 
-    // ------------------------------------------------------------------
-    //  Base de datos
-    // ------------------------------------------------------------------
 
-    /** Crea la tabla si todavía no existe (por si no se ejecutó la migración SQL). */
     public static function asegurarTabla(): void {
         if (self::$tablaLista) {
             return;
@@ -91,11 +72,6 @@ class RecuperacionModel {
         self::$tablaLista = true;
     }
 
-    /**
-     * Genera un código nuevo para el usuario, invalida los anteriores y devuelve el código EN CLARO
-     * (para enviarlo por correo). Devuelve null si pidió otro hace menos de un minuto o si superó
-     * el máximo por hora: en ese caso no se genera nada.
-     */
     public static function emitir(int $usuarioId, int $ahora): ?string {
         self::asegurarTabla();
         $db = conexion::conectar();
@@ -132,10 +108,6 @@ class RecuperacionModel {
         return $codigo;
     }
 
-    /**
-     * Revisa el código que escribió el usuario contra el último código vigente.
-     * @return array{estado:string, restantes:int}  estado: ok | vencido | bloqueado | invalido
-     */
     public static function verificar(int $usuarioId, string $codigo, int $ahora): array {
         self::asegurarTabla();
         $db = conexion::conectar();
@@ -173,7 +145,6 @@ class RecuperacionModel {
         return ['estado' => $estado, 'restantes' => 0];
     }
 
-    /** Deja sin efecto todos los códigos pendientes del usuario. */
     public static function anular(int $usuarioId): void {
         self::asegurarTabla();
         conexion::conectar()

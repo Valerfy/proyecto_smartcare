@@ -94,7 +94,6 @@
             </p>
 
             <?php
-                // ---- Datos para los gráficos de pastel ----
                 $coloresEstado = ['completada'=>'#198754','pendiente'=>'#ffc107','confirmada'=>'#0d6efd','cancelada'=>'#dc3545'];
                 $pieEstadoLabels = []; $pieEstadoData = []; $pieEstadoColors = [];
                 foreach ($estadisticas['citas_por_estado'] as $e) {

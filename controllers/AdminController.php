@@ -56,10 +56,6 @@ class AdminController {
         require_once __DIR__ . '/../views/admin/admin.php';
     }
 
-    /**
-     * Módulo de AUDITORÍA (solo administrador): muestra la bitácora que llenan
-     * automáticamente los triggers de la base de datos.
-     */
     public function auditoria() {
         $this->requireAuth();
         [$userData, $fotoActual] = $this->datosAdmin();
@@ -82,10 +78,6 @@ class AdminController {
         require_once __DIR__ . '/../views/admin/auditoria.php';
     }
 
-    /**
-     * Módulo de PROCEDIMIENTOS ALMACENADOS y TRIGGERS: demuestra en la interfaz los
-     * procedimientos de reporte y lista los objetos que existen en el gestor de BD.
-     */
     public function procedimientos() {
         $this->requireAuth();
         [$userData, $fotoActual] = $this->datosAdmin();
@@ -119,10 +111,6 @@ class AdminController {
         require_once __DIR__ . '/../views/admin/procedimientos.php';
     }
 
-    /**
-     * Módulo de OPTIMIZACIÓN: resumen por médico mantenido por triggers, comparación
-     * de rendimiento e índices.
-     */
     public function optimizacion() {
         $this->requireAuth();
 
@@ -233,7 +221,6 @@ public function resolverSolicitud() {
 
         require_once __DIR__ . '/../views/admin/reasignar.php';
     }
-    /** Marca como leídas las notificaciones del administrador y vuelve a la pantalla de reasignar. */
     public function marcarNotificaciones() {
         $this->requireAuth();
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -243,7 +230,6 @@ public function resolverSolicitud() {
         exit();
     }
 
-    /** Usuario administrador en sesión y la URL de su foto (para la barra lateral). */
     private function datosAdmin(): array {
         $userData    = UsuarioModel::findById($_SESSION['usuario_id']);
         $archivoFoto = basename((string)($userData['foto'] ?? ''));
@@ -253,24 +239,17 @@ public function resolverSolicitud() {
         return [$userData, $fotoActual];
     }
 
-    /** Parámetro GET como texto (ignora arreglos). */
     private function param(string $clave): string {
         $v = $_GET[$clave] ?? '';
         return is_string($v) ? trim($v) : '';
     }
 
-    /** Parámetro GET que debe ser una fecha Y-m-d válida; si no, ''. */
     private function fechaParam(string $clave): string {
         $v  = $this->param($clave);
         $dt = DateTime::createFromFormat('Y-m-d', $v);
         return ($dt && $dt->format('Y-m-d') === $v) ? $v : '';
     }
 
-    /**
-     * Valida y guarda el formulario de usuarios.
-     * Devuelve [mensaje general, errores por campo, valores escritos]: si algo falla, la vista
-     * vuelve a pintar el formulario con lo que el administrador escribió y cada error bajo su campo.
-     */
     private function procesarFormulario(): array {
         $id             = isset($_POST['id']) ? (int)$_POST['id'] : null;
         $nombre         = trim($_POST['nombre']    ?? '');
@@ -341,13 +320,11 @@ public function resolverSolicitud() {
         }
     }
 
-    /** Error de la base de datos: si es de un campo (CI, correo, matrícula) va bajo ese campo; si no, como aviso general. */
     private function falloBD(PDOException $e, string $accion, array $old): array {
         [$campo, $texto] = $this->errorBD($e, $accion);
         return $campo ? ['', [$campo => $texto], $old] : ['Error: ' . $texto, [], $old];
     }
 
-    /** @return array{0:?string,1:string} [campo al que pertenece el error (o null), mensaje] */
     private function errorBD(PDOException $e, string $accion): array {
         if ($e->getCode() === '23000') {
             $msg = $e->getMessage();

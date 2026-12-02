@@ -2,10 +2,6 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/conexion.php';
 
-/**
- * Envío de notificaciones por WhatsApp (Meta Cloud API) desde PHP con cURL.
- * Nunca lanza excepciones ni rompe el flujo: si falla, lo registra y devuelve false.
- */
 class WhatsAppService {
 
     private static ?array $config = null;
@@ -17,15 +13,10 @@ class WhatsAppService {
         return self::$config;
     }
 
-    /** Solo para pruebas: reemplaza la configuración cargada. */
     public static function setConfig(?array $config): void {
         self::$config = $config;
     }
 
-    /**
-     * Convierte un celular boliviano al formato internacional sin '+' (ej. 59172345604).
-     * Devuelve null si no parece un celular (los fijos 2/3/4 no tienen WhatsApp).
-     */
     public static function normalizarTelefono(?string $telefono, string $codigoPais = '591'): ?string {
         $n = preg_replace('/\D+/', '', (string)$telefono);
         if ($n === '' || $n === null) {
@@ -43,13 +34,11 @@ class WhatsAppService {
         return $codigoPais . $n;
     }
 
-    /** Limpia texto para parámetros de plantilla (Meta no admite saltos de línea ni espacios múltiples). */
     private static function limpiar(string $texto): string {
         $texto = preg_replace('/\s+/u', ' ', $texto);
         return trim((string)$texto);
     }
 
-    /** Arma el JSON que se enviará a Meta según el modo configurado. */
     public static function construirPayload(string $destino, string $nombre, string $titulo, string $mensaje, array $cfg): array {
         if (($cfg['modo'] ?? '') === 'texto') {
             return [
@@ -80,7 +69,6 @@ class WhatsAppService {
         ];
     }
 
-    /** Envía una notificación al paciente (busca su celular en la tabla usuario). */
     public static function notificarPaciente(int $pacienteId, string $titulo, string $mensaje): bool {
         try {
             $db = conexion::conectar();
@@ -97,7 +85,6 @@ class WhatsAppService {
         return self::enviar((string)$u['telefono'], (string)$u['nombre'], $titulo, $mensaje);
     }
 
-    /** Envía (o simula) un mensaje a un celular. */
     public static function enviar(string $telefono, string $nombre, string $titulo, string $mensaje): bool {
         $cfg     = self::config();
         $destino = self::normalizarTelefono($telefono, (string)$cfg['codigo_pais']);

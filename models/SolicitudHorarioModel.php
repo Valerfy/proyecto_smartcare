@@ -24,7 +24,6 @@ class SolicitudHorarioModel {
         return ($d && $d->format('Y-m-d') === $v) ? $v : null;
     }
 
-    /** null = creada; texto = error para mostrar al médico. */
     public static function crear(int $medicoId, array $d): ?string {
         $tipo = (string)($d['tipo'] ?? '');
         if (!in_array($tipo, ['cambio_horario','ausencia'], true)) return 'Tipo de solicitud inválido.';
@@ -96,7 +95,6 @@ class SolicitudHorarioModel {
         return (int)conexion::conectar()->query("SELECT COUNT(*) FROM solicitud_horario WHERE estado='pendiente'")->fetchColumn();
     }
 
-    /** Para la bandeja del revisor: pendientes primero, urgentes arriba. */
     public static function paraRevision(): array {
         return conexion::conectar()->query(
             "SELECT s.*, CONCAT(u.nombre,' ',u.apellido) AS medico
@@ -105,7 +103,6 @@ class SolicitudHorarioModel {
         )->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** Citas activas dentro de una ausencia. con_tratamiento = prioridad para reubicar. */
     public static function citasAfectadas(int $medicoId, string $desde, string $hasta): array {
         $st = conexion::conectar()->prepare(
             "SELECT c.id, c.paciente_id, c.fecha, c.hora,
@@ -118,7 +115,6 @@ class SolicitudHorarioModel {
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** ¿El médico tiene una ausencia aprobada ese día? (la usa atiendeEn) */
     public static function enAusencia(int $medicoId, string $fecha): bool {
         $st = conexion::conectar()->prepare("SELECT 1 FROM solicitud_horario
              WHERE medico_id=:m AND tipo='ausencia' AND estado='aprobada' AND :f BETWEEN fecha_inicio AND fecha_fin LIMIT 1");
@@ -126,7 +122,6 @@ class SolicitudHorarioModel {
         return (bool)$st->fetchColumn();
     }
 
-    /** Aprueba o rechaza. null = ok; texto = error para el revisor. */
     public static function resolver(int $id, int $revisorId, bool $aprobar, string $respuesta): ?string {
         $respuesta = trim($respuesta);
         if (!$aprobar && mb_strlen($respuesta) < 5) return 'Indica el motivo del rechazo (mínimo 5 caracteres).';

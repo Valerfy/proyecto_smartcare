@@ -216,9 +216,6 @@ class AuthController {
         $this->render('register', $old, $errores);
     }
 
-    // ================================================================
-    //  RECUPERACIÓN DE CUENTA (3 pasos: correo -> código -> nueva clave)
-    // ================================================================
 
     private function csrfToken(): string {
         if (empty($_SESSION['rec_csrf'])) {
@@ -249,11 +246,6 @@ class AuthController {
         exit();
     }
 
-    /**
-     * Genera y envía el código al correo. Devuelve un mensaje de error ('' si todo salió bien).
-     * Si el correo no existe o la cuenta está desactivada NO se envía nada, pero la respuesta es la
-     * misma: así nadie puede averiguar qué correos están registrados.
-     */
     private function emitirCodigo(string $correo): string {
         $_SESSION['rec_uid']    = null;
         $_SESSION['rec_fallos'] = 0;
@@ -287,7 +279,6 @@ class AuthController {
         return '';
     }
 
-    /** Paso 1: el usuario escribe su correo y se le envía un código. */
     public function recuperar(): void {
         $error = '';
         $old   = [];
@@ -315,7 +306,6 @@ class AuthController {
         $this->renderRecuperar(1, ['error' => $error, 'old' => $old]);
     }
 
-    /** Paso 2: el usuario escribe el código que le llegó al correo (o pide uno nuevo). */
     public function codigo(): void {
         if (empty($_SESSION['rec_correo'])) {
             $this->irA('recuperar');
@@ -390,7 +380,6 @@ class AuthController {
         $this->renderRecuperar(2, ['error' => $error, 'info' => $info]);
     }
 
-    /** Paso 3: con el código ya validado, el usuario elige su nueva contraseña. */
     public function nuevaClave(): void {
         $uid = (int)($_SESSION['rec_ok_uid'] ?? 0);
         if ($uid <= 0 || (int)($_SESSION['rec_ok_exp'] ?? 0) < time()) {

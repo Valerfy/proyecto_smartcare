@@ -13,7 +13,6 @@ $pacienteId      = $pacienteId      ?? null;
 $periodoAnt      = $periodoAnt      ?? null;
 $estadisticasAnt = $estadisticasAnt ?? null;
 
-// ---- Resumen numérico ----
 $totalCitas   = rep_total_citas($estadisticas);
 $pacUnicos    = (int)($estadisticas['pacientes_unicos'] ?? 0);
 $antTotal     = $estadisticasAnt ? rep_total_citas($estadisticasAnt) : null;
@@ -32,7 +31,6 @@ $tarjetas = [
     ['Pacientes únicos', $pacUnicos,                          '#6f42c1', false, $antPacientes,        true],
 ];
 
-// ---- Datos de los gráficos ----
 $coloresEstado = ['completada'=>'#198754','confirmada'=>'#0d6efd','pendiente'=>'#ffc107','cancelada'=>'#dc3545'];
 $estLabels = []; $estData = []; $estColors = [];
 foreach (($estadisticas['citas_por_estado'] ?? []) as $e) {
@@ -43,7 +41,6 @@ foreach (($estadisticas['citas_por_estado'] ?? []) as $e) {
 $edad   = rep_edad_rangos($historiales);
 $sangre = rep_sangre_pacientes($historiales);
 
-// ---- Textos de filtros ----
 if ($fechaDesde && $fechaHasta)      $periodoTxt = rep_fecha($fechaDesde) . '  al  ' . rep_fecha($fechaHasta);
 elseif ($fechaDesde)                 $periodoTxt = 'Desde el ' . rep_fecha($fechaDesde);
 elseif ($fechaHasta)                 $periodoTxt = 'Hasta el ' . rep_fecha($fechaHasta);

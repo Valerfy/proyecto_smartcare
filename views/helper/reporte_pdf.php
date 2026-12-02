@@ -14,7 +14,6 @@ $antTotal     = $antTotal     ?? null;
 $antNuevos    = $antNuevos    ?? null;
 $antAntiguos  = $antAntiguos  ?? null;
 
-// ---- Resumen ----
 $total = count($fichas);
 $cNuevos = 0; $porMedico = [];
 foreach ($fichas as $f) {
@@ -42,7 +41,6 @@ $tarjetas = [
     ['Médicos',             $nMedicos,  '#6f42c1', false, null,         null],
 ];
 
-// ---- Textos de filtros ----
 $desde = $filtros['fecha_desde'] ?? '';
 $hasta = $filtros['fecha_hasta'] ?? '';
 if ($desde && $hasta)  $periodoTxt = rep_fecha($desde) . '  al  ' . rep_fecha($hasta);

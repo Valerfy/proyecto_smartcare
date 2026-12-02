@@ -1,12 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Envío de correos por SMTP con sockets nativos de PHP (no necesita Composer ni PHPMailer).
- * Nunca lanza excepciones ni rompe el flujo: si falla, lo registra y devuelve false.
- *
- * Configuración: config/correo.php (y tus datos reales en config/correo.local.php).
- */
 class CorreoService {
 
     private static ?array $config = null;
@@ -18,14 +12,10 @@ class CorreoService {
         return self::$config;
     }
 
-    /** Solo para pruebas: reemplaza la configuración cargada. */
     public static function setConfig(?array $config): void {
         self::$config = $config;
     }
 
-    // ------------------------------------------------------------------
-    //  Correos del sistema
-    // ------------------------------------------------------------------
 
     public static function enviarCodigoRecuperacion(string $correo, string $nombre, string $codigo, int $minutos): bool {
         $asunto = 'Tu código de recuperación - SmartCare CNS';
@@ -50,11 +40,7 @@ class CorreoService {
             . '</div></body></html>';
     }
 
-    // ------------------------------------------------------------------
-    //  Envío
-    // ------------------------------------------------------------------
 
-    /** Envía (o simula) un correo con versión HTML y texto plano. */
     public static function enviar(string $para, string $asunto, string $html, string $texto): bool {
         $para = trim(str_replace(["\r", "\n"], '', $para));
         if (!filter_var($para, FILTER_VALIDATE_EMAIL)) {
@@ -84,7 +70,6 @@ class CorreoService {
         return true;
     }
 
-    /** Habla SMTP con el servidor. Lanza RuntimeException si algo falla. */
     private static function enviarSmtp(array $cfg, string $para, string $asunto, string $html, string $texto): void {
         $host      = trim((string)($cfg['host'] ?? ''));
         $puerto    = (int)($cfg['puerto'] ?? 587);
@@ -163,7 +148,6 @@ class CorreoService {
         }
     }
 
-    /** Lee la respuesta del servidor (puede venir en varias líneas) y valida su código. */
     private static function esperar($fp, array $validos): string {
         $respuesta = '';
         while (($linea = fgets($fp, 515)) !== false) {
@@ -187,9 +171,6 @@ class CorreoService {
         return self::esperar($fp, $validos);
     }
 
-    // ------------------------------------------------------------------
-    //  Armado del mensaje (público para poder probarlo sin servidor)
-    // ------------------------------------------------------------------
 
     public static function construirMensaje(string $de, string $nombreDe, string $para, string $asunto,
                                             string $html, string $texto, ?string $limite = null): string {
@@ -220,7 +201,6 @@ class CorreoService {
         return implode("\r\n", $cabeceras) . "\r\n\r\n" . $cuerpo;
     }
 
-    /** Codifica un texto de cabecera (asunto) para que admita tildes y ñ. */
     public static function codificarCabecera(string $texto): string {
         $texto = trim((string)preg_replace('/[\r\n]+/', ' ', $texto));
         if (preg_match('/[^\x20-\x7E]/', $texto)) {

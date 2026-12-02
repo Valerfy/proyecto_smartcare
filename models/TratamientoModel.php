@@ -12,7 +12,6 @@ class TratamientoModel {
         return ($d && $d->format('Y-m-d') === $v) ? $v : null;
     }
 
-    /** Valida los datos del formulario. Devuelve el primer error o null. */
     public static function validar(string $desc, string $fin, string $prox): ?string {
         if ($e = Validador::textoClinico($desc, 'Descripción del tratamiento', 5, 300, true)) return $e;
         $hoy = date('Y-m-d');
@@ -38,7 +37,6 @@ class TratamientoModel {
                     ':fin'=>self::fecha($fin), ':prox'=>self::fecha($prox)]);
     }
 
-    /** Tratamientos del paciente con este médico, con sus seguimientos. */
     public static function delPaciente(int $pacId, int $medId): array {
         $cn = conexion::conectar();
         $st = $cn->prepare("SELECT * FROM tratamiento WHERE paciente_id=:p AND medico_id=:m

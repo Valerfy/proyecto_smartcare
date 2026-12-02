@@ -239,7 +239,6 @@ nombreInput.addEventListener('input',  generarCorreo);
 apellidoInput.addEventListener('input', generarCorreo);
 correoInput.addEventListener('input',  () => { correoManual = true; });
 
-// ---------- Validación por campo (mismo comportamiento que el login) ----------
 const formUsuario = document.querySelector('form[data-form="usuario"]');
 const esEdicion   = formUsuario.dataset.edicion === '1';
 const nameRe = /^\p{L}+(?: \p{L}+)*$/u;

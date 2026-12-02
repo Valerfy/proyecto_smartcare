@@ -10,7 +10,6 @@ class Validador {
         if (!preg_match('/^\p{L}+(?: \p{L}+)*$/u', $v)) return "$campo: solo letras y espacios.";
         return null;
     }
-    /** Apellido que puede ir vacío (ej. apellido materno): si viene, se valida igual que un nombre. */
     public static function apellidoOpcional(?string $v, string $campo): ?string {
         $v = preg_replace('/\s+/', ' ', trim((string)$v));
         return $v === '' ? null : self::nombre($v, $campo);
@@ -31,7 +30,6 @@ class Validador {
         return null;
     }
 
-    /** Dirección: 10 a 150 caracteres, al menos 3 letras y 2 palabras, sin símbolos raros. */
     public static function direccion(string $d): ?string {
         $d = preg_replace('/\s+/', ' ', trim($d)); $n = mb_strlen($d);
         if ($d === '')           return 'Ingresa tu dirección.';
@@ -44,7 +42,6 @@ class Validador {
         return null;
     }
 
-    /** Texto libre clínico (diagnóstico, observación, motivo...). */
     public static function textoClinico(string $t, string $campo, int $min, int $max, bool $obligatorio = false): ?string {
         $t = trim($t);
         if ($t === '') return $obligatorio ? "$campo es obligatorio." : null;
@@ -60,7 +57,6 @@ class Validador {
         return null;
     }
 
-    /** Listas separadas por coma/salto de línea (medicamentos, alergias, enfermedades). */
     public static function listaClinica(string $t, string $campo, int $maxItem): ?string {
         $t = trim($t);
         if ($t === '') return null;
@@ -94,10 +90,6 @@ class Validador {
         return null;
     }
 
-    /**
-     * Clasifica la presión arterial (orientativo, guías AHA/ESC).
-     * Devuelve ['nivel' => baja|normal|elevada|alta, 'etiqueta' => ..., 'clase' => clase Bootstrap] o null.
-     */
     public static function clasificarPresion(?string $p): ?array {
         if (!$p || !preg_match('/^\s*(\d{2,3})\s*\/\s*(\d{2,3})/', $p, $m)) return null;
         $s = (int)$m[1]; $d = (int)$m[2];

@@ -408,7 +408,6 @@ public static function reportes() {
         exit();
     }
 
-    /** Notifica al paciente sin que un fallo de envío (p. ej. WhatsApp) tumbe la operación. */
     private static function avisarPaciente($pacienteId, string $titulo, string $mensaje, string $tipo, int $citaId): void {
         try {
             UsuarioModel::crearNotificacion($pacienteId, $titulo, $mensaje, $tipo, $citaId);

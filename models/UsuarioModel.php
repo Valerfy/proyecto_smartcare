@@ -40,7 +40,6 @@ class UsuarioModel {
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    /** Cambia la contraseña de un usuario activo (se guarda siempre con hash). */
     public static function actualizarClave(int $id, string $clave): bool {
         $conexion = conexion::conectar();
         $stmt = $conexion->prepare("UPDATE usuario SET clave = :clave WHERE id = :id AND estado = 1");
@@ -261,7 +260,6 @@ class UsuarioModel {
         return $stmt->execute();
     }
 
-    /** Actualiza la ocupación del paciente (se crea en el catálogo si no existe). */
     public static function actualizarOcupacionPaciente($usuarioId, $ocupacion): bool {
         $conexion    = conexion::conectar();
         $ocupacionId = self::idOcupacion($conexion, $ocupacion);
@@ -269,7 +267,6 @@ class UsuarioModel {
         return $stmt->execute([':oc' => $ocupacionId, ':id' => (int)$usuarioId]);
     }
 
-    /** Activa/desactiva una cuenta con el procedimiento almacenado sp_cambiar_estado_usuario. */
     public static function cambiarEstado($id, $estado) {
         $conexion = conexion::conectar();
         $stmt = $conexion->prepare("CALL sp_cambiar_estado_usuario(:id, :estado, @resultado)");
@@ -291,7 +288,6 @@ class UsuarioModel {
         return (bool)$stmt->fetch();
     }
 
-    /** Devuelve qué campos ya existen: ['ci', 'correo', 'telefono'] (vacío si ninguno). */
     public static function camposDuplicados(string $ci, string $correo, string $telefono): array {
         $conexion = conexion::conectar();
         $stmt = $conexion->prepare("SELECT ci, correo, telefono FROM usuario

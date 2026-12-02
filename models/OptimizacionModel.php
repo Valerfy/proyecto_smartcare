@@ -2,13 +2,8 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/conexion.php';
 
-/**
- * Optimización con triggers: la tabla `resumen_medico` se mantiene sola (triggers
- * trg_cita_opt_*, trg_medico_opt_insert) y evita agrupar toda la tabla `cita`.
- */
 class OptimizacionModel {
 
-    /** Forma "costosa": recorre y agrupa todas las citas en cada consulta. */
     private const SQL_DIRECTA =
         "SELECT c.medico_id,
                 COUNT(*)                          AS total_citas,
@@ -20,12 +15,10 @@ class OptimizacionModel {
          JOIN estado_cita ec ON ec.id = c.estado_cita_id
          GROUP BY c.medico_id";
 
-    /** Forma optimizada: lee una fila por médico de la tabla precalculada. */
     private const SQL_RESUMEN =
         "SELECT medico_id, total_citas, pendientes, confirmadas, completadas, canceladas
          FROM resumen_medico";
 
-    /** Resumen por médico leído de la tabla mantenida por los triggers. */
     public static function resumenMedicos(): array {
         $conexion = conexion::conectar();
         $sql = "SELECT r.medico_id, CONCAT(u.nombre, ' ', u.apellido) AS medico, e.nombre AS especialidad,
@@ -39,13 +32,11 @@ class OptimizacionModel {
         return $conexion->query($sql)->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** Recalcula todo el resumen con sp_reconstruir_resumen_medico. */
     public static function reconstruir(): void {
         $conexion = conexion::conectar();
         $conexion->exec("CALL sp_reconstruir_resumen_medico()");
     }
 
-    /** Cantidad de médicos cuyo resumen NO coincide con el conteo real (debe ser 0). */
     public static function inconsistencias(): int {
         $conexion = conexion::conectar();
         $sql = "SELECT COUNT(*)
@@ -60,7 +51,6 @@ class OptimizacionModel {
         return (int)$conexion->query($sql)->fetchColumn();
     }
 
-    /** Mide ambas formas ($iteraciones veces cada una) y devuelve tiempos y plan de ejecución. */
     public static function comparar(int $iteraciones = 300): array {
         $iteraciones = max(1, min($iteraciones, 2000));
         $conexion    = conexion::conectar();
@@ -87,7 +77,6 @@ class OptimizacionModel {
         return $resultado;
     }
 
-    /** Índices de optimización (idx_*) de las tablas más consultadas. */
     public static function indices(): array {
         $conexion = conexion::conectar();
         $sql = "SELECT TABLE_NAME AS tabla, INDEX_NAME AS indice,

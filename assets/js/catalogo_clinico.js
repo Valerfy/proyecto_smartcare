@@ -1,10 +1,3 @@
-/**
- * Catálogo de sugerencias clínicas (autocompletado).
- * Formato: [nombre, categoría]. La búsqueda coincide con el nombre O con la categoría,
- * así que escribir "anti" sugiere todos los antibióticos, antigripales, antihistamínicos, etc.
- * El médico siempre puede escribir un valor que no esté en la lista.
- * Para ampliar el catálogo solo agrega líneas aquí (sin tocar PHP).
- */
 window.CATALOGO_CLINICO = {
 
   enfermedades: [

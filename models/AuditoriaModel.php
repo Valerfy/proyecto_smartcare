@@ -2,15 +2,10 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/conexion.php';
 
-/**
- * Lectura de la bitácora de auditoría (tabla `auditoria`).
- * Los registros los escriben los triggers trg_*_aud_*; esta clase solo los consulta.
- */
 class AuditoriaModel {
 
     public const OPERACIONES = ['INSERT', 'UPDATE', 'DELETE'];
 
-    /** Fecha 'Y-m-d' válida o null. */
     private static function fechaOpcional($valor): ?string {
         $valor = is_string($valor) ? trim($valor) : '';
         if ($valor === '') return null;
@@ -18,10 +13,6 @@ class AuditoriaModel {
         return ($dt && $dt->format('Y-m-d') === $valor) ? $valor : null;
     }
 
-    /**
-     * Lista eventos con el procedimiento almacenado sp_listar_auditoria.
-     * Filtros (todos opcionales): tabla, operacion, usuario_id, desde, hasta.
-     */
     public static function listar(array $f = [], int $limite = 200): array {
         $tabla = (string)($f['tabla'] ?? '');
         if ($tabla !== '' && !in_array($tabla, self::tablas(), true)) {
@@ -48,7 +39,6 @@ class AuditoriaModel {
         return $filas;
     }
 
-    /** Totales de la bitácora (sin filtros). */
     public static function estadisticas(): array {
         $conexion = conexion::conectar();
         $sql = "SELECT COUNT(*) AS total,
@@ -60,14 +50,12 @@ class AuditoriaModel {
         return $conexion->query($sql)->fetch(PDO::FETCH_ASSOC);
     }
 
-    /** Tablas que tienen eventos registrados. */
     public static function tablas(): array {
         $conexion = conexion::conectar();
         return $conexion->query("SELECT DISTINCT tabla FROM auditoria ORDER BY tabla")
                         ->fetchAll(PDO::FETCH_COLUMN);
     }
 
-    /** Usuarios de la aplicación que han realizado cambios. */
     public static function usuarios(): array {
         $conexion = conexion::conectar();
         $sql = "SELECT DISTINCT a.usuario_app_id AS id, CONCAT(u.nombre, ' ', u.apellido) AS nombre
@@ -77,11 +65,6 @@ class AuditoriaModel {
         return $conexion->query($sql)->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Compara el JSON anterior/nuevo y devuelve [campo => [antes, después]].
-     * INSERT: solo valores nuevos · DELETE: solo valores anteriores ·
-     * UPDATE: únicamente los campos que cambiaron.
-     */
     public static function diferencias(?string $anteriores, ?string $nuevos, string $operacion): array {
         $ant = $anteriores ? (json_decode($anteriores, true) ?: []) : [];
         $nue = $nuevos     ? (json_decode($nuevos, true)     ?: []) : [];

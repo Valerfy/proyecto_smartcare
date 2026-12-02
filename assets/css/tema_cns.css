@@ -37,7 +37,6 @@ h1,h2,h3,h4,h5{font-weight:700;letter-spacing:-.01em}
 a{color:var(--a1)}
 a:hover{color:var(--a3)}
 
-/* ---------- Barra lateral (paciente, médico y admin) ---------- */
 .sidebar{background:var(--side)!important;color:#fff!important;border-right:0!important;
   box-shadow:6px 0 28px -10px rgba(16,40,72,.55)!important}
 .sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28)}
@@ -76,11 +75,9 @@ a:hover{color:var(--a3)}
 .sidebar.p-4 .sb-brand small{font-size:10px;white-space:nowrap}
 .sidebar.p-4 .sb-brand{gap:9px;padding-left:0}
 
-/* ---------- Barra superior ---------- */
 .topbar,.navbar{background:rgba(255,255,255,.88)!important;backdrop-filter:blur(8px);
   box-shadow:0 8px 24px -16px rgba(16,40,72,.4)!important;border-radius:var(--radio)}
 
-/* ---------- Tarjetas ---------- */
 .card{background-color:#fff;border:1px solid rgba(255,255,255,.7)!important;border-radius:var(--radio)!important;
   box-shadow:var(--sombra)!important;color:var(--ink)}
 .card-header{background:transparent!important;color:var(--navy)!important;font-weight:700;
@@ -101,7 +98,6 @@ a:hover{color:var(--a3)}
 .bg-primary-subtle{background:#e3f2ee!important}
 .text-primary-emphasis{color:var(--a3)!important}
 
-/* ---------- Botones ---------- */
 .btn{border-radius:12px!important;font-weight:600;transition:transform .15s,box-shadow .15s,background .2s}
 .btn:hover{transform:translateY(-1px)}
 .btn-primary,.btn-success,.btn-print{
@@ -118,7 +114,6 @@ a:hover{color:var(--a3)}
 .btn-danger{--bs-btn-bg:#dc2626;--bs-btn-border-color:#dc2626}
 .btn-warning{--bs-btn-bg:#f59e0b;--bs-btn-border-color:#f59e0b;--bs-btn-color:#fff}
 
-/* ---------- Formularios ---------- */
 .form-control,.form-select,input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],
 input[type=number],input[type=search],select,textarea{
   border:1.5px solid var(--line)!important;border-radius:12px!important;background-color:#f8fafc!important;
@@ -134,7 +129,6 @@ input[type=number],input[type=search],select,textarea{
 .tag-input .ti-chip{background:#e3f2ee;color:var(--a3)}
 .tag-input .ti-list li.activo,.tag-input .ti-list li:hover{background:#e3f2ee}
 
-/* ---------- Tablas ---------- */
 .table{color:var(--ink)!important;--bs-table-bg:transparent;--bs-table-hover-bg:#f1f8f6;--bs-table-striped-bg:#f7fbfa;
   border-collapse:collapse!important;border-spacing:0!important}
 .table thead th,table th{background:#0a5f4d!important;color:#fff!important;border:0!important;
@@ -146,7 +140,6 @@ input[type=number],input[type=search],select,textarea{
 .table.tabla-oscura td,.table.tabla-bd td{color:var(--ink)!important}
 .table-responsive{border-radius:14px}
 
-/* ---------- Insignias, alertas, pestañas ---------- */
 .badge{border-radius:999px;font-weight:600;padding:.45em .8em}
 .badge.bg-success{background:#16a34a!important}
 .badge.bg-primary{background:var(--a1)!important}
@@ -182,7 +175,6 @@ input[type=number],input[type=search],select,textarea{
 .cambios summary{color:var(--a1)!important}
 .cambios .antes{color:#b91c1c!important}.cambios .despues{color:#15803d!important}
 
-/* ---------- Admin: contenido que antes era oscuro con texto blanco ---------- */
 .panel-admin .main-content .text-white,.panel-admin .main-content .text-light{color:var(--navy)!important}
 .panel-admin .main-content .btn .text-white,.panel-admin .main-content .btn.text-white,.panel-admin .main-content .badge.text-white,
 .panel-admin .main-content [class*=bg-] .text-white{color:#fff!important}
@@ -191,7 +183,6 @@ input[type=number],input[type=search],select,textarea{
 .panel-admin .main-content .bg-dark,.panel-admin .main-content .bg-black{background:#fff!important;color:var(--ink)!important}
 .main-content .border-secondary{border-color:var(--line)!important}
 
-/* ---------- Recepción (helper) ---------- */
 .header{background:var(--side)!important;color:#fff!important;border-radius:0 0 24px 24px;
   box-shadow:0 18px 36px -22px rgba(16,40,72,.8)!important;margin-bottom:26px!important}
 .header h1{color:#fff!important;font-size:1.5rem;margin:0}
@@ -221,7 +212,6 @@ input[type=number],input[type=search],select,textarea{
 .card-header[class*=bg-primary] *,.card-header[class*=bg-success] *,.card-header[class*=bg-info] *{color:#fff!important}
 .card-header[class*=bg-]{background-image:none}
 
-/* ---------- Validación por campo (mismo estilo que el login) ---------- */
 .vf .vf-msg{display:none;font-size:12px;color:var(--danger,#dc2626);margin-top:5px}
 .vf.is-invalid .vf-msg{display:block}
 .vf.is-invalid .form-control,.vf.is-invalid .form-select{border-color:var(--danger,#dc2626)!important;background-color:#fef2f2!important}

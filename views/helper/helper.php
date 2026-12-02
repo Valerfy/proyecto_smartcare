@@ -571,7 +571,6 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
         </form>
 
         <?php
-            // ---- Datos para los gráficos de pastel (respetan los filtros) ----
             $cNuevos = 0; $cAntiguos = 0; $porMedico = [];
             foreach ($reporteFichas as $r) {
                 if (($r['tipo_usuario'] ?? '') === 'Nuevo') $cNuevos++; else $cAntiguos++;

@@ -2,16 +2,10 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/conexion.php';
 
-/**
- * Notificaciones para el administrador (p. ej. cuando un médico acepta o rechaza
- * una cita reasignada). La tabla `notificacion` original es solo de pacientes,
- * por eso estas van en su propia tabla.
- */
 class NotificacionAdminModel {
 
     private static bool $tablaLista = false;
 
-    /** Crea la tabla si no existe (también está en database/migracion_reasignacion.sql). */
     public static function asegurarTabla(): void {
         if (self::$tablaLista) return;
         self::$tablaLista = true;
@@ -33,7 +27,6 @@ class NotificacionAdminModel {
         }
     }
 
-    /** tipo: info | exito | advertencia | peligro. Nunca lanza excepción. */
     public static function crear(string $titulo, string $mensaje, string $tipo = 'info', ?int $citaId = null): void {
         self::asegurarTabla();
         try {

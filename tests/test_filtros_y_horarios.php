@@ -1,27 +1,14 @@
 <?php
-/**
- * PRUEBA UNITARIA — Funciones reales de los modelos que NO necesitan base de datos:
- *   - ReporteRecepcionModel::filtrosDesdeGet()  (filtros del reporte de recepción)
- *   - MedicoModel::generarHoras()               (horarios de atención cada 30 min)
- *   - HistorialModel::separarLista()            (antecedentes separados por coma, ; o salto de línea)
- *
- * Aquí se llama directamente al código REAL de models/. Las funciones privadas
- * se invocan con Reflection.
- *
- * Ejecutar:  php tests/test_filtros_y_horarios.php
- */
 require_once __DIR__ . '/Prueba.php';
 require_once __DIR__ . '/../models/ReporteRecepcionModel.php';
 require_once __DIR__ . '/../models/MedicoModel.php';
 require_once __DIR__ . '/../models/HistorialModel.php';
 
-/** Llama a un método privado estático de una clase real. */
 function llamarPrivado(string $clase, string $metodo, array $args) {
     $m = new ReflectionMethod($clase, $metodo);
     return $m->invokeArgs(null, $args);
 }
 
-/* ---------------------------------------------------------------- filtros */
 Prueba::titulo('REPORTE DE RECEPCIÓN - ReporteRecepcionModel::filtrosDesdeGet');
 
 Prueba::caso('Sin parámetros devuelve filtros vacíos',
@@ -51,7 +38,6 @@ Prueba::caso('Fechas con formato incorrecto se descartan',
 Prueba::caso('Un medico_id que no es número se convierte en 0',
     0, ReporteRecepcionModel::filtrosDesdeGet(['medico_id' => 'abc'])['medico_id']);
 
-/* ---------------------------------------------------------------- horarios */
 Prueba::titulo('HORARIOS DEL MÉDICO - MedicoModel::generarHoras (citas de 30 min)');
 
 Prueba::caso('Turno de 08:00 a 10:00 genera 4 horarios',
@@ -68,7 +54,6 @@ Prueba::caso('Turno menor a 30 minutos no genera horarios',
 Prueba::caso('Horas inválidas devuelven lista vacía',
     [], llamarPrivado('MedicoModel', 'generarHoras', ['xx', 'yy']));
 
-/* ---------------------------------------------------------------- listas */
 Prueba::titulo('HISTORIAL CLÍNICO - HistorialModel::separarLista');
 
 Prueba::caso('Separa por coma, punto y coma y salto de línea',

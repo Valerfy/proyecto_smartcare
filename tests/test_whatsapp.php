@@ -1,10 +1,4 @@
 <?php
-/**
- * PRUEBA UNITARIA — Requerimiento: Notificaciones por WhatsApp
- * Prueba la normalización del celular y el armado del mensaje (sin internet ni BD).
- *
- * Ejecutar:  php tests/test_whatsapp.php
- */
 require_once __DIR__ . '/Prueba.php';
 require_once __DIR__ . '/../models/WhatsAppService.php';
 

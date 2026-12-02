@@ -1,19 +1,9 @@
 <?php
-/**
- * PRUEBA UNITARIA — Requerimiento: Registro de nuevos pacientes (validación de datos)
- *
- * Reproduce las MISMAS reglas de validación de AuthController::register()
- * (nombre, CI, celular, edad mínima de 18 años, correo, contraseña, términos)
- * en una función aparte, para probarlas sin navegador ni base de datos.
- *
- * Ejecutar:  php tests/test_registro_paciente.php
- */
 require_once __DIR__ . '/Prueba.php';
 
 const REGEX_NOMBRE = '/^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ]+(?: [A-Za-zÁÉÍÓÚÜáéíóúüÑñ]+)*$/u';
 const DOMINIOS_BLOQUEADOS = ['@cns.com', '@cns.org.bo', '@cns.rec.bo'];
 
-/** Misma lógica que AuthController::register(). Devuelve [campo => mensaje]. */
 function validarRegistro(array $post): array {
     $errores = [];
     $old = [];
@@ -89,7 +79,6 @@ function validarRegistro(array $post): array {
     return $errores;
 }
 
-/** Datos de un paciente válido; cada prueba cambia solo el campo que quiere probar. */
 function datosValidos(array $cambios = []): array {
     return array_merge([
         'nombre'    => 'Carlos',

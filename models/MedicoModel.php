@@ -104,7 +104,6 @@ class MedicoModel {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** Horarios reales del médico (para la pantalla "Mis Horarios"). Solo lo que está en la BD. */
     public static function horariosDelMedico(int $usuarioId): array
     {
         $conexion = conexion::conectar();

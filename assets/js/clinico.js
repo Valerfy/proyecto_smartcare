@@ -1,13 +1,6 @@
-/**
- * SmartCare — utilidades clínicas del formulario de consulta
- *  1) clasificarPresion(): indica si la presión arterial está baja / normal / alta
- *  2) TagInput: campo con sugerencias (autocompletado) + escritura manual, en "chips"
- * No requiere librerías externas.
- */
 (function () {
   'use strict';
 
-  /* ───────────── 1) Presión arterial ───────────── */
   // Clasificación orientativa (guías AHA/ESC). La decisión clínica siempre es del médico.
   window.clasificarPresion = function (texto) {
     const m = /^\s*(\d{2,3})\s*\/\s*(\d{2,3})/.exec(texto || '');
@@ -41,7 +34,6 @@
     pintar();
   }
 
-  /* ───────────── 2) Campo con sugerencias ───────────── */
   const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
                       .replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
   const prohibidos = /[^\p{L}\p{N} .,;:()\/%+\-°ºª'"¿?¡!]/gu; // mismos caracteres que acepta el servidor

@@ -198,7 +198,6 @@ class CitaModel {
         }
     }
 
-    /** Motivo del último fallo de agendar(): código del procedimiento y, si hubo, el error SQL real. */
     public static $ultimoResultado = '';
     public static $ultimoDetalle   = '';
 
@@ -303,10 +302,6 @@ class CitaModel {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Una cita solo se puede atender el día en que ocurre (o después, si quedó sin atender),
-     * y nunca si está cancelada. Devuelve null si se puede, o el código del motivo.
-     */
     public static function motivoNoAtendible(array $cita): ?string {
         if (($cita['estado'] ?? '') === 'cancelada')      return 'cancelada';
         if (($cita['fecha'] ?? '') > date('Y-m-d'))       return 'futura';
@@ -447,7 +442,6 @@ class CitaModel {
     }
 
 
-    /** Citas futuras (pendientes o confirmadas) de un médico dentro de un rango de fechas. */
     public static function futurasDeMedico(int $medicoId, string $desde, string $hasta): array {
         $stmt = conexion::conectar()->prepare(
             "SELECT c.id, c.paciente_id, c.fecha, c.hora, c.motivo, ec.nombre AS estado, u.nombre, u.apellido
@@ -461,8 +455,6 @@ class CitaModel {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** Médicos que pueden tomar una cita: misma especialidad, activos, atienden ese día/hora y están libres. */
-/** Médicos que pueden tomar una cita: misma especialidad, activos, atienden ese día/hora y están libres. */
 public static function medicosReemplazo(int $citaId): array {
     $cita = self::findById($citaId);
     if (!$cita) return [];
@@ -480,7 +472,6 @@ public static function medicosReemplazo(int $citaId): array {
     return $lista;
 }
 
-/** Crea (si faltan) el estado 'pendiente_aceptacion' y las columnas de médico/estado anterior. */
 private static bool $esquemaReasignacionListo = false;
 public static function asegurarEsquemaReasignacion(): void {
     if (self::$esquemaReasignacionListo) return;
@@ -505,7 +496,6 @@ public static function asegurarEsquemaReasignacion(): void {
     }
 }
 
-/** Pasa UNA cita a otro médico (misma fecha y hora). Queda "pendiente de aceptación" hasta que el nuevo médico responda. */
 public static function reasignar(int $citaId, int $nuevoMedicoId): string {
     self::asegurarEsquemaReasignacion();
 
@@ -556,7 +546,6 @@ public static function reasignar(int $citaId, int $nuevoMedicoId): string {
     }
 }
 
-/** Cuántas citas reasignadas tiene un médico esperando su respuesta (para el contador del menú). */
 public static function contarPendientesAceptacion(int $medicoId): int {
     self::asegurarEsquemaReasignacion();
     try {
@@ -573,7 +562,6 @@ public static function contarPendientesAceptacion(int $medicoId): int {
     }
 }
 
-/** Citas que un médico tiene pendientes de aceptar (reasignadas), con el médico que las tenía antes. */
 public static function citasPendientesAceptacion(int $medicoId): array {
     self::asegurarEsquemaReasignacion();
     $stmt = conexion::conectar()->prepare(
@@ -592,7 +580,6 @@ public static function citasPendientesAceptacion(int $medicoId): array {
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-/** Para el administrador: todas las reasignaciones que aún esperan respuesta del médico nuevo. */
 public static function reasignacionesPendientes(): array {
     self::asegurarEsquemaReasignacion();
     try {
@@ -614,7 +601,6 @@ public static function reasignacionesPendientes(): array {
     }
 }
 
-/** El médico acepta la cita reasignada: recupera el estado que tenía (pendiente o confirmada). */
 public static function aceptarReasignacion(int $citaId, int $medicoId): bool {
     self::asegurarEsquemaReasignacion();
     $stmt = conexion::conectar()->prepare(
@@ -631,12 +617,6 @@ public static function aceptarReasignacion(int $citaId, int $medicoId): bool {
     return $stmt->rowCount() > 0;
 }
 
-/**
- * El médico rechaza la cita reasignada.
- * Devuelve: 'devuelta'  -> la cita volvió al médico que la tenía antes
- *           'cancelada' -> ese horario ya no estaba libre (o no hay médico anterior): la cita se cancela
- *           'error'     -> no se pudo (no es tu cita o ya fue respondida)
- */
 public static function rechazarReasignacion(int $citaId, int $medicoId): string {
     self::asegurarEsquemaReasignacion();
     $cita = self::findById($citaId);

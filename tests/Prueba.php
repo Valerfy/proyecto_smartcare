@@ -1,10 +1,4 @@
 <?php
-/**
- * Mini ayudante para pruebas unitarias (sin librerías externas).
- *
- * Cada prueba compara lo ESPERADO con lo que DEVUELVE la función y muestra
- * en la terminal si fue exitosa y los datos que devolvió.
- */
 final class Prueba {
 
     private static int $exitosas = 0;
@@ -16,16 +10,10 @@ final class Prueba {
         echo str_repeat('=', 70) . PHP_EOL;
     }
 
-    /** Convierte cualquier valor a texto legible (una línea). */
     public static function ver($valor): string {
         return json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
     }
 
-    /**
-     * @param string $nombre    Qué se está probando
-     * @param mixed  $esperado  Lo que debería devolver la función
-     * @param mixed  $obtenido  Lo que realmente devolvió
-     */
     public static function caso(string $nombre, $esperado, $obtenido): void {
         $ok = ($esperado === $obtenido);
         if ($ok) {
@@ -40,7 +28,6 @@ final class Prueba {
         }
     }
 
-    /** Imprime el resumen y devuelve el código de salida (0 = todo bien). */
     public static function resumen(): int {
         $total = self::$exitosas + self::$fallidas;
         echo PHP_EOL . str_repeat('-', 70) . PHP_EOL;
@@ -49,7 +36,6 @@ final class Prueba {
         return self::$fallidas === 0 ? 0 : 1;
     }
 
-    /** True si el archivo se ejecutó directamente (php tests/archivo.php). */
     public static function esEjecucionDirecta(string $archivo): bool {
         $script = $_SERVER['argv'][0] ?? '';
         return $script !== '' && realpath($script) === realpath($archivo);

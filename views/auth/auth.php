@@ -43,7 +43,6 @@ $campo = function (string $form, string $name, string $label, string $icon, arra
 <body class="auth-body">
 <div class="auth-card <?= $esReg ? 'is-register' : '' ?>" id="card" data-clear="<?= $registroOk ? '1' : '0' ?>">
 
-    <!-- ============ LOGIN ============ -->
     <section class="auth-panel auth-panel--login" id="panel-login" <?= $esReg ? 'inert aria-hidden="true"' : '' ?>>
       <div class="auth-inner">
         <div class="brand"><img src="../assets/img/logo_cns.png" alt="Logo CNS"><span><b>SmartCare CNS</b><small>Caja Nacional de Salud</small></span></div>
@@ -73,7 +72,6 @@ $campo = function (string $form, string $name, string $label, string $icon, arra
       </div>
     </section>
 
-    <!-- ============ REGISTRO ============ -->
     <section class="auth-panel auth-panel--register" id="panel-register" <?= $esReg ? '' : 'inert aria-hidden="true"' ?>>
       <div class="auth-inner">
         <div class="brand"><img src="../assets/img/logo_cns.png" alt="Logo CNS"><span><b>SmartCare CNS</b><small>Caja Nacional de Salud</small></span></div>
