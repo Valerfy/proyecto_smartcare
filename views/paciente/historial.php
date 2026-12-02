@@ -60,7 +60,7 @@
                                 'completada', 'confirmada' => 'bg-success',
                                 'programada' => 'bg-primary',
                                 'cancelada'  => 'bg-danger',
-                                default      => 'bg-warning text-dark'
+                                default      => 'bg-warning text-dark' // pendiente / pendiente_aceptacion
                             };
                         ?>
                         <tr>
@@ -75,7 +75,7 @@
                                     <span class="text-muted">— Sin diagnóstico</span>
                                 <?php endif; ?>
                             </td>
-                            <td><span class="badge <?= $badge ?>"><?= ucfirst($h['estado']) ?></span></td>
+                            <td><span class="badge <?= $badge ?>"><?= $h['estado'] === 'pendiente_aceptacion' ? 'Reasignada (por confirmar)' : ucfirst($h['estado']) ?></span></td>
                             <td class="text-center">
                                 <button class="btn btn-sm btn-light border" title="Ver detalle"
                                     onclick="verDetalle(<?= $i ?>)">

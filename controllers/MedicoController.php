@@ -7,6 +7,7 @@ require_once __DIR__ . '/../models/MedicoModel.php';
 require_once __DIR__ . '/../models/SolicitudHorarioModel.php';
 require_once __DIR__ . '/../models/TratamientoModel.php';
 require_once __DIR__ . '/../models/Validador.php';
+require_once __DIR__ . '/../models/NotificacionAdminModel.php';
 
 class MedicoController {
 
@@ -310,6 +311,112 @@ public static function reportes() {
         }
         return 'https://cdn-icons-png.flaticon.com/512/3774/3774299.png';
     }
+
+    public static function citasPendientes() {
+        self::requireAuth('medico');
+        $uid      = (int)$_SESSION['usuario_id'];
+        $medico   = MedicoModel::findByUsuarioId($uid);
+        if (!$medico) die('Error: No se encontró el perfil del médico.');
+        $foto     = self::fotoUrl($medico['foto'] ?? '');
+        $medicoId = (int)$medico['medico_id'];
+
+        $citas = CitaModel::citasPendientesAceptacion($medicoId);
+
+        $mensaje     = $_SESSION['msg_reasignacion']      ?? null;
+        $mensajeTipo = $_SESSION['msg_reasignacion_tipo'] ?? 'info';
+        unset($_SESSION['msg_reasignacion'], $_SESSION['msg_reasignacion_tipo']);
+
+        require_once __DIR__ . '/../views/medico/citas_pendientes.php';
+    }
+
+    public static function responderReasignacion() {
+        self::requireAuth('medico');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: index.php?controller=medico&action=citasPendientes');
+            exit();
+        }
+
+        $citaId   = (int)($_POST['cita_id'] ?? 0);
+        $decision = $_POST['decision'] ?? '';
+        $uid      = (int)$_SESSION['usuario_id'];
+        $medico   = MedicoModel::findByUsuarioId($uid);
+        $medicoId = (int)($medico['medico_id'] ?? 0);
+
+        // Se lee antes de cambiar nada: después de aceptar/rechazar el médico de la cita puede ser otro.
+        $cita = $citaId > 0 ? CitaModel::findById($citaId) : null;
+        $quien   = 'Dr(a). ' . trim($_SESSION['nombre'] . ' ' . ($_SESSION['apellido'] ?? ''));
+        $cuando  = $cita ? date('d/m/Y', strtotime($cita['fecha'])) . ' a las ' . substr($cita['hora'], 0, 5) : '';
+        $paciente = $cita ? trim($cita['nombre'] . ' ' . $cita['apellido']) : '';
+        // Justificación que escribe el médico al rechazar (obligatoria, se le muestra al administrador)
+        $motivoRechazo = trim((string)($_POST['motivo'] ?? ''));
+        $motivoRechazo = preg_replace('/\s+/u', ' ', $motivoRechazo);
+        $motivoRechazo = mb_substr($motivoRechazo, 0, 255);
+        $antes    = '';
+        if ($cita && !empty($cita['medico_anterior_id'])) {
+            $ant   = UsuarioModel::findById((int)$cita['medico_anterior_id']);
+            $antes = $ant ? 'Dr(a). ' . trim($ant['nombre'] . ' ' . $ant['apellido']) : '';
+        }
+
+        if (!$cita || $medicoId <= 0) {
+            $_SESSION['msg_reasignacion']      = 'No se encontró la cita.';
+            $_SESSION['msg_reasignacion_tipo'] = 'danger';
+        } elseif ($decision === 'aceptar') {
+            if (CitaModel::aceptarReasignacion($citaId, $medicoId)) {
+                $_SESSION['msg_reasignacion']      = 'Cita aceptada. Ya aparece en tu agenda.';
+                $_SESSION['msg_reasignacion_tipo'] = 'success';
+                NotificacionAdminModel::crear('Reasignación aceptada',
+                    "$quien ACEPTÓ la cita de $paciente del $cuando" . ($antes !== '' ? " (antes con $antes)." : '.'),
+                    'exito', $citaId);
+                self::avisarPaciente($cita['paciente_id'], 'Cita reasignada: confirmada',
+                    "Tu cita del $cuando será atendida por $quien. La fecha y la hora no cambian.", 'exito', $citaId);
+            } else {
+                $_SESSION['msg_reasignacion']      = 'No se pudo aceptar la cita (ya fue respondida o no es tuya).';
+                $_SESSION['msg_reasignacion_tipo'] = 'danger';
+            }
+        } elseif ($decision === 'rechazar' && mb_strlen($motivoRechazo) < 5) {
+            $_SESSION['msg_reasignacion']      = 'Para rechazar una cita debes escribir una justificación (mínimo 5 caracteres). La cita sigue pendiente.';
+            $_SESSION['msg_reasignacion_tipo'] = 'danger';
+        } elseif ($decision === 'rechazar') {
+            $res = CitaModel::rechazarReasignacion($citaId, $medicoId);
+            if ($res === 'devuelta') {
+                $_SESSION['msg_reasignacion']      = 'Cita rechazada. Volvió al médico que la tenía antes.';
+                $_SESSION['msg_reasignacion_tipo'] = 'warning';
+                NotificacionAdminModel::crear('Reasignación rechazada',
+                    "$quien RECHAZÓ la cita de $paciente del $cuando. La cita volvió a "
+                    . ($antes !== '' ? $antes : 'su médico original') . ". Puedes reasignarla a otro médico. "
+                    . "Justificación del médico: «$motivoRechazo»",
+                    'advertencia', $citaId);
+                self::avisarPaciente($cita['paciente_id'], 'Tu cita no cambió de médico',
+                    "El médico asignado no pudo tomar tu cita del $cuando. Se mantiene con tu médico original.", 'info', $citaId);
+            } elseif ($res === 'cancelada') {
+                $_SESSION['msg_reasignacion']      = 'Cita rechazada. El horario anterior ya no estaba libre, por lo que la cita quedó cancelada.';
+                $_SESSION['msg_reasignacion_tipo'] = 'warning';
+                NotificacionAdminModel::crear('Reasignación rechazada: cita cancelada',
+                    "$quien RECHAZÓ la cita de $paciente del $cuando y el horario anterior ya estaba ocupado, "
+                    . "por lo que la cita quedó CANCELADA. El paciente debe agendar una nueva. "
+                    . "Justificación del médico: «$motivoRechazo»",
+                    'peligro', $citaId);
+                self::avisarPaciente($cita['paciente_id'], 'Cita cancelada',
+                    "No fue posible mantener tu cita del $cuando. Por favor agenda una nueva cita.", 'peligro', $citaId);
+            } else {
+                $_SESSION['msg_reasignacion']      = 'No se pudo rechazar la cita (ya fue respondida o no es tuya).';
+                $_SESSION['msg_reasignacion_tipo'] = 'danger';
+            }
+        }
+
+        header('Location: index.php?controller=medico&action=citasPendientes');
+        exit();
+    }
+
+    /** Notifica al paciente sin que un fallo de envío (p. ej. WhatsApp) tumbe la operación. */
+    private static function avisarPaciente($pacienteId, string $titulo, string $mensaje, string $tipo, int $citaId): void {
+        try {
+            UsuarioModel::crearNotificacion($pacienteId, $titulo, $mensaje, $tipo, $citaId);
+        } catch (Throwable $e) {
+            error_log('avisarPaciente: ' . $e->getMessage());
+        }
+    }
+
     private static function requireAuth(string $rol): void {
         if (!isset($_SESSION['usuario_id']) || $_SESSION['rol'] !== $rol) {
             header('Location: index.php?controller=auth&action=login');

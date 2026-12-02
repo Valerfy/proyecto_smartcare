@@ -110,6 +110,7 @@
                                             'completada' => ['bg-success-subtle text-success border-success', 'Atendido'],
                                             'confirmada' => ['bg-info-subtle text-info border-info', 'Confirmada'],
                                             'cancelada'  => ['bg-danger-subtle text-danger border-danger', 'Cancelada'],
+                                            'pendiente_aceptacion' => ['bg-warning-subtle text-warning border-warning', 'Reasignada'],
                                             default      => ['bg-warning-subtle text-warning border-warning', 'Pendiente'],
                                         };
                                         ?>

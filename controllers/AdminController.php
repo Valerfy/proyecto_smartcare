@@ -6,6 +6,7 @@ require_once __DIR__ . '/../models/MedicoModel.php';
 require_once __DIR__ . '/../models/AuditoriaModel.php';
 require_once __DIR__ . '/../models/ProcedimientoModel.php';
 require_once __DIR__ . '/../models/OptimizacionModel.php';
+require_once __DIR__ . '/../models/NotificacionAdminModel.php';
 
 class AdminController {
 
@@ -187,14 +188,20 @@ public function resolverSolicitud() {
                 if (CitaModel::reasignar($citaId, $nuevoId) === 'ok') {
                     $ok++;
                     $nm = UsuarioModel::findById($nuevoId);
-                    UsuarioModel::crearNotificacion(
-                        $cita['paciente_id'],
-                        'Cita reasignada',
-                        'Tu cita del ' . date('d/m/Y', strtotime($cita['fecha'])) . ' a las ' . substr($cita['hora'], 0, 5)
-                        . ' será atendida por Dr(a). ' . ($nm ? $nm['nombre'] . ' ' . $nm['apellido'] : '')
-                        . '. La fecha y la hora no cambian.',
-                        'info', $citaId
-                    );
+                    // Solo se avisa al paciente (la tabla de notificaciones es de pacientes).
+                    // El médico nuevo ve la cita en "Citas reasignadas", con un contador en su menú.
+                    try {
+                        UsuarioModel::crearNotificacion(
+                            $cita['paciente_id'],
+                            'Cita reasignada',
+                            'Tu cita del ' . date('d/m/Y', strtotime($cita['fecha'])) . ' a las ' . substr($cita['hora'], 0, 5)
+                            . ' fue reasignada a Dr(a). ' . ($nm ? $nm['nombre'] . ' ' . $nm['apellido'] : '')
+                            . ', quien debe aceptarla. La fecha y la hora no cambian; te avisaremos cuando responda.',
+                            'info', $citaId
+                        );
+                    } catch (Throwable $e) {
+                        error_log('Notificación reasignación: ' . $e->getMessage());
+                    }
                 } else {
                     $fallo++;
                 }
@@ -219,8 +226,21 @@ public function resolverSolicitud() {
             unset($c);
         }
 
+        $pendientesAceptacion = CitaModel::reasignacionesPendientes();
+        $notificaciones       = NotificacionAdminModel::recientes(15);
+
         require_once __DIR__ . '/../views/admin/reasignar.php';
     }
+    /** Marca como leídas las notificaciones del administrador y vuelve a la pantalla de reasignar. */
+    public function marcarNotificaciones() {
+        $this->requireAuth();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            NotificacionAdminModel::marcarTodasLeidas();
+        }
+        header('Location: index.php?controller=admin&action=reasignar');
+        exit();
+    }
+
     /** Usuario administrador en sesión y la URL de su foto (para la barra lateral). */
     private function datosAdmin(): array {
         $userData    = UsuarioModel::findById($_SESSION['usuario_id']);

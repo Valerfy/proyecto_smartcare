@@ -462,49 +462,229 @@ class CitaModel {
     }
 
     /** Médicos que pueden tomar una cita: misma especialidad, activos, atienden ese día/hora y están libres. */
-    public static function medicosReemplazo(int $citaId): array {
-        $cita = self::findById($citaId);
-        if (!$cita) return [];
-        $origen = MedicoModel::findByUsuarioId($cita['medico_id']);
-        $lista  = [];
-        foreach (MedicoModel::listar() as $m) {
-            $id = (int)$m['medico_id'];
-            if ($id === (int)$cita['medico_id'])                                            continue;
-            if ($origen && (int)$m['especialidad_id'] !== (int)$origen['especialidad_id'])  continue;
-            if (isset($m['disponible']) && !(int)$m['disponible'])                          continue;
-            if (!MedicoModel::atiendeEn($id, $cita['fecha'], $cita['hora']))                continue;
-            if (!self::horarioDisponible($id, $cita['fecha'], $cita['hora']))               continue;
-            $lista[] = $m;
-        }
-        return $lista;
+/** Médicos que pueden tomar una cita: misma especialidad, activos, atienden ese día/hora y están libres. */
+public static function medicosReemplazo(int $citaId): array {
+    $cita = self::findById($citaId);
+    if (!$cita) return [];
+    $origen = MedicoModel::findByUsuarioId($cita['medico_id']);
+    $lista  = [];
+    foreach (MedicoModel::listar() as $m) {
+        $id = (int)$m['medico_id'];
+        if ($id === (int)$cita['medico_id'])                                            continue;
+        if ($origen && (int)$m['especialidad_id'] !== (int)$origen['especialidad_id'])  continue;
+        if (isset($m['disponible']) && !(int)$m['disponible'])                          continue;
+        if (!MedicoModel::atiendeEn($id, $cita['fecha'], $cita['hora']))                continue;
+        if (!self::horarioDisponible($id, $cita['fecha'], $cita['hora']))               continue;
+        $lista[] = $m;
     }
+    return $lista;
+}
 
-    /** Pasa UNA cita a otro médico (misma fecha y hora). Devuelve 'ok' o el motivo del rechazo. */
-    public static function reasignar(int $citaId, int $nuevoMedicoId): string {
-        $cita = self::findById($citaId);
-        if (!$cita || !in_array($cita['estado'], ['pendiente', 'confirmada'], true)
-            || $cita['fecha'] < date('Y-m-d'))                                              return 'no_valida';
-        $nuevo = MedicoModel::findByUsuarioId($nuevoMedicoId);
-        $viejo = MedicoModel::findByUsuarioId($cita['medico_id']);
-        if (!$nuevo || !(int)$nuevo['estado'])                                              return 'no_valida';
-        if ($viejo && (int)$nuevo['especialidad_id'] !== (int)$viejo['especialidad_id'])    return 'otra_especialidad';
-        if (!MedicoModel::atiendeEn($nuevoMedicoId, $cita['fecha'], $cita['hora']))         return 'no_atiende';
-        if (!self::horarioDisponible($nuevoMedicoId, $cita['fecha'], $cita['hora']))        return 'ocupado';
-
-        $conexion = conexion::conectar();
-        try {
-            $conexion->beginTransaction();
-            // Las canceladas siguen ocupando el índice único (médico, fecha, hora): hay que liberarlas
-            self::liberarCancelados($conexion, $cita['paciente_id'], $nuevoMedicoId, $cita['fecha'], $cita['hora'], $citaId);
-            $conexion->prepare("UPDATE cita SET medico_id = :n WHERE id = :id")
-                     ->execute([':n' => $nuevoMedicoId, ':id' => $citaId]);
-            $conexion->commit();
-            return 'ok';
-        } catch (PDOException $e) {
-            if ($conexion->inTransaction()) $conexion->rollBack();
-            error_log('Error reasignar: ' . $e->getMessage());
-            return 'ocupado';   // casi seguro: otro usuario tomó ese horario justo ahora
+/** Crea (si faltan) el estado 'pendiente_aceptacion' y las columnas de médico/estado anterior. */
+private static bool $esquemaReasignacionListo = false;
+public static function asegurarEsquemaReasignacion(): void {
+    if (self::$esquemaReasignacionListo) return;
+    self::$esquemaReasignacionListo = true;
+    try {
+        $db = conexion::conectar();
+        $db->exec("INSERT INTO estado_cita (nombre)
+                   SELECT 'pendiente_aceptacion' FROM DUAL
+                   WHERE NOT EXISTS (SELECT 1 FROM estado_cita WHERE nombre = 'pendiente_aceptacion')");
+        $cols = $db->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS
+                            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cita'
+                              AND COLUMN_NAME IN ('medico_anterior_id','estado_anterior_id')")
+                   ->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('medico_anterior_id', $cols, true)) {
+            $db->exec("ALTER TABLE cita ADD COLUMN medico_anterior_id INT UNSIGNED NULL AFTER medico_id");
         }
+        if (!in_array('estado_anterior_id', $cols, true)) {
+            $db->exec("ALTER TABLE cita ADD COLUMN estado_anterior_id TINYINT UNSIGNED NULL AFTER medico_anterior_id");
+        }
+    } catch (Throwable $e) {
+        error_log('asegurarEsquemaReasignacion: ' . $e->getMessage() . ' (ejecuta database/migracion_reasignacion.sql)');
     }
 }
-?>
+
+/** Pasa UNA cita a otro médico (misma fecha y hora). Queda "pendiente de aceptación" hasta que el nuevo médico responda. */
+public static function reasignar(int $citaId, int $nuevoMedicoId): string {
+    self::asegurarEsquemaReasignacion();
+
+    $cita = self::findById($citaId);
+    if (!$cita || !in_array($cita['estado'], ['pendiente', 'confirmada'], true)
+        || $cita['fecha'] < date('Y-m-d')) {
+        return 'no_valida';
+    }
+
+    $nuevo = MedicoModel::findByUsuarioId($nuevoMedicoId);
+    $viejo = MedicoModel::findByUsuarioId($cita['medico_id']);
+    if (!$nuevo || !(int)$nuevo['estado']) {
+        return 'no_valida';
+    }
+    if ($viejo && (int)$nuevo['especialidad_id'] !== (int)$viejo['especialidad_id']) {
+        return 'otra_especialidad';
+    }
+    if (!MedicoModel::atiendeEn($nuevoMedicoId, $cita['fecha'], $cita['hora'])) {
+        return 'no_atiende';
+    }
+    if (!self::horarioDisponible($nuevoMedicoId, $cita['fecha'], $cita['hora'])) {
+        return 'ocupado';
+    }
+
+    $conexion = conexion::conectar();
+    try {
+        $conexion->beginTransaction();
+
+        self::liberarCancelados($conexion, $cita['paciente_id'], $nuevoMedicoId, $cita['fecha'], $cita['hora'], $citaId);
+
+        // Se guarda quién la tenía y en qué estado estaba, para poder devolverla si la rechazan.
+        $stmt = $conexion->prepare(
+            "UPDATE cita
+             SET medico_anterior_id = medico_id,
+                 estado_anterior_id = estado_cita_id,
+                 medico_id          = :n,
+                 estado_cita_id     = (SELECT id FROM estado_cita WHERE nombre = 'pendiente_aceptacion' LIMIT 1)
+             WHERE id = :id"
+        );
+        $stmt->execute([':n' => $nuevoMedicoId, ':id' => $citaId]);
+
+        $conexion->commit();
+        return 'ok';
+    } catch (PDOException $e) {
+        if ($conexion->inTransaction()) $conexion->rollBack();
+        error_log('Error reasignar: ' . $e->getMessage());
+        return 'ocupado';
+    }
+}
+
+/** Cuántas citas reasignadas tiene un médico esperando su respuesta (para el contador del menú). */
+public static function contarPendientesAceptacion(int $medicoId): int {
+    self::asegurarEsquemaReasignacion();
+    try {
+        $stmt = conexion::conectar()->prepare(
+            "SELECT COUNT(*)
+             FROM cita c
+             JOIN estado_cita ec ON ec.id = c.estado_cita_id
+             WHERE c.medico_id = :m AND ec.nombre = 'pendiente_aceptacion' AND c.fecha >= CURDATE()"
+        );
+        $stmt->execute([':m' => $medicoId]);
+        return (int)$stmt->fetchColumn();
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+/** Citas que un médico tiene pendientes de aceptar (reasignadas), con el médico que las tenía antes. */
+public static function citasPendientesAceptacion(int $medicoId): array {
+    self::asegurarEsquemaReasignacion();
+    $stmt = conexion::conectar()->prepare(
+        "SELECT c.id, c.fecha, c.hora, c.motivo, c.paciente_id, u.nombre, u.apellido, u.ci,
+                ua.nombre AS ant_nombre, ua.apellido AS ant_apellido
+         FROM cita c
+         JOIN estado_cita ec ON ec.id = c.estado_cita_id
+         JOIN usuario u      ON u.id  = c.paciente_id
+         LEFT JOIN usuario ua ON ua.id = c.medico_anterior_id
+         WHERE c.medico_id = :m
+           AND ec.nombre = 'pendiente_aceptacion'
+           AND c.fecha >= CURDATE()
+         ORDER BY c.fecha, c.hora"
+    );
+    $stmt->execute([':m' => $medicoId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/** Para el administrador: todas las reasignaciones que aún esperan respuesta del médico nuevo. */
+public static function reasignacionesPendientes(): array {
+    self::asegurarEsquemaReasignacion();
+    try {
+        $stmt = conexion::conectar()->query(
+            "SELECT c.id, c.fecha, c.hora, u.nombre, u.apellido,
+                    un.nombre AS nuevo_nombre, un.apellido AS nuevo_apellido,
+                    ua.nombre AS ant_nombre,   ua.apellido AS ant_apellido
+             FROM cita c
+             JOIN estado_cita ec ON ec.id = c.estado_cita_id
+             JOIN usuario u      ON u.id  = c.paciente_id
+             JOIN usuario un     ON un.id = c.medico_id
+             LEFT JOIN usuario ua ON ua.id = c.medico_anterior_id
+             WHERE ec.nombre = 'pendiente_aceptacion' AND c.fecha >= CURDATE()
+             ORDER BY c.fecha, c.hora"
+        );
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+/** El médico acepta la cita reasignada: recupera el estado que tenía (pendiente o confirmada). */
+public static function aceptarReasignacion(int $citaId, int $medicoId): bool {
+    self::asegurarEsquemaReasignacion();
+    $stmt = conexion::conectar()->prepare(
+        "UPDATE cita
+         SET estado_cita_id = COALESCE(estado_anterior_id,
+                                       (SELECT id FROM estado_cita WHERE nombre = 'pendiente' LIMIT 1)),
+             medico_anterior_id = NULL,
+             estado_anterior_id = NULL
+         WHERE id = :id
+           AND medico_id = :m
+           AND estado_cita_id = (SELECT id FROM estado_cita WHERE nombre = 'pendiente_aceptacion' LIMIT 1)"
+    );
+    $stmt->execute([':id' => $citaId, ':m' => $medicoId]);
+    return $stmt->rowCount() > 0;
+}
+
+/**
+ * El médico rechaza la cita reasignada.
+ * Devuelve: 'devuelta'  -> la cita volvió al médico que la tenía antes
+ *           'cancelada' -> ese horario ya no estaba libre (o no hay médico anterior): la cita se cancela
+ *           'error'     -> no se pudo (no es tu cita o ya fue respondida)
+ */
+public static function rechazarReasignacion(int $citaId, int $medicoId): string {
+    self::asegurarEsquemaReasignacion();
+    $cita = self::findById($citaId);
+    if (!$cita || (int)$cita['medico_id'] !== $medicoId || $cita['estado'] !== 'pendiente_aceptacion') {
+        return 'error';
+    }
+
+    $anterior  = (int)($cita['medico_anterior_id'] ?? 0);
+    $conexion  = conexion::conectar();
+
+    if ($anterior > 0 && self::horarioDisponible($anterior, $cita['fecha'], $cita['hora'])) {
+        try {
+            $conexion->beginTransaction();
+            self::liberarCancelados($conexion, $cita['paciente_id'], $anterior, $cita['fecha'], $cita['hora'], $citaId);
+            $stmt = $conexion->prepare(
+                "UPDATE cita
+                 SET medico_id          = :ant,
+                     estado_cita_id     = COALESCE(estado_anterior_id,
+                                                   (SELECT id FROM estado_cita WHERE nombre = 'pendiente' LIMIT 1)),
+                     medico_anterior_id = NULL,
+                     estado_anterior_id = NULL
+                 WHERE id = :id AND medico_id = :m
+                   AND estado_cita_id = (SELECT id FROM estado_cita WHERE nombre = 'pendiente_aceptacion' LIMIT 1)"
+            );
+            $stmt->execute([':ant' => $anterior, ':id' => $citaId, ':m' => $medicoId]);
+            $conexion->commit();
+            return $stmt->rowCount() > 0 ? 'devuelta' : 'error';
+        } catch (PDOException $e) {
+            if ($conexion->inTransaction()) $conexion->rollBack();
+            error_log('Error rechazarReasignacion (devolver): ' . $e->getMessage());
+        }
+    }
+
+    // El horario del médico anterior ya lo ocupó otra cita: no queda dónde devolverla.
+    try {
+        $stmt = $conexion->prepare(
+            "UPDATE cita
+             SET estado_cita_id     = (SELECT id FROM estado_cita WHERE nombre = 'cancelada' LIMIT 1),
+                 medico_anterior_id = NULL,
+                 estado_anterior_id = NULL
+             WHERE id = :id AND medico_id = :m
+               AND estado_cita_id = (SELECT id FROM estado_cita WHERE nombre = 'pendiente_aceptacion' LIMIT 1)"
+        );
+        $stmt->execute([':id' => $citaId, ':m' => $medicoId]);
+        return $stmt->rowCount() > 0 ? 'cancelada' : 'error';
+    } catch (PDOException $e) {
+        error_log('Error rechazarReasignacion (cancelar): ' . $e->getMessage());
+        return 'error';
+    }
+}
+}

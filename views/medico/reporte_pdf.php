@@ -36,7 +36,7 @@ $tarjetas = [
 $coloresEstado = ['completada'=>'#198754','confirmada'=>'#0d6efd','pendiente'=>'#ffc107','cancelada'=>'#dc3545'];
 $estLabels = []; $estData = []; $estColors = [];
 foreach (($estadisticas['citas_por_estado'] ?? []) as $e) {
-    $estLabels[] = ucfirst($e['estado']);
+    $estLabels[] = ucfirst(str_replace('_', ' ', $e['estado']));
     $estData[]   = (int)$e['total'];
     $estColors[] = $coloresEstado[$e['estado']] ?? '#6c757d';
 }

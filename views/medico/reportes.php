@@ -96,7 +96,7 @@
                 $coloresEstado = ['completada'=>'#198754','pendiente'=>'#ffc107','confirmada'=>'#0d6efd','cancelada'=>'#dc3545'];
                 $pieEstadoLabels = []; $pieEstadoData = []; $pieEstadoColors = [];
                 foreach ($estadisticas['citas_por_estado'] as $e) {
-                    $pieEstadoLabels[] = ucfirst($e['estado']);
+                    $pieEstadoLabels[] = ucfirst(str_replace('_', ' ', $e['estado']));
                     $pieEstadoData[]   = (int)$e['total'];
                     $pieEstadoColors[] = $coloresEstado[$e['estado']] ?? '#6c757d';
                 }
