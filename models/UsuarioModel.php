@@ -329,7 +329,7 @@ class UsuarioModel {
                         s.nro_asegurado AS num_asegurado,
                         COALESCE(emp.nombre, 'Sin empresa') AS empresa,
                         CASE WHEN s.activo = 1 THEN 'activo' ELSE 'inactivo' END AS estado,
-                        NULL AS vigencia
+                        DATE_FORMAT(s.vigencia, '%d/%m/%Y') AS vigencia
                  FROM seguro s
                  LEFT JOIN empresa emp ON emp.id = s.empresa_id
                  WHERE s.paciente_id = :uid LIMIT 1";
