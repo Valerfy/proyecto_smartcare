@@ -58,7 +58,7 @@ require_once __DIR__ . '/../views/medico/index.php';
     $uid     = (int)$_SESSION['usuario_id'];
     $medico  = MedicoModel::findByUsuarioId($uid);
     $foto    = self::fotoUrl($medico['foto'] ?? '');
-    $horarios    = MedicoModel::horariosDelMedico($uid);          // solo lectura
+    $horarios    = MedicoModel::horariosDelMedico($uid);
     $solicitudes = SolicitudHorarioModel::delMedico($uid);
     $error = $_SESSION['sol_error'] ?? null;  $ok = $_SESSION['sol_ok'] ?? null;
     unset($_SESSION['sol_error'], $_SESSION['sol_ok']);
@@ -249,29 +249,17 @@ if (!$citaProp || (int)$citaProp['medico_id'] !== (int)$_SESSION['usuario_id']) 
         $fotoActual = self::fotoUrl($medico['foto'] ?? '');
         require_once __DIR__ . '/../views/medico/mi-perfil.php';
     }
-public static function reportes() {
+    public static function reportes() {
         self::requireAuth('medico');
         require_once __DIR__ . '/../models/ReporteModel.php';
         require_once __DIR__ . '/../views/components/reporte_utils.php';
 
-        $uid      = $_SESSION['usuario_id'];
-        $medico   = MedicoModel::findByUsuarioId($uid);
+        $medico   = MedicoModel::findByUsuarioId($_SESSION['usuario_id']);
         $foto     = self::fotoUrl($medico['foto'] ?? '');
         $medicoId = $medico['medico_id'];
 
-        $fechaDesde = trim($_GET['fecha_desde'] ?? '');
-        $fechaHasta = trim($_GET['fecha_hasta'] ?? '');
-        $pacienteId = !empty($_GET['paciente_id']) ? (int)$_GET['paciente_id'] : null;
-
-        $historiales  = ReporteModel::historialParaReporte($medicoId, $fechaDesde, $fechaHasta, $pacienteId);
-        $estadisticas = ReporteModel::estadisticasMedico($medicoId, $fechaDesde, $fechaHasta);
-        $pacientes    = ReporteModel::pacientesParaFiltro($medicoId);
-
-        // Comparación con el periodo anterior (solo si hay Desde y Hasta)
-        $periodoAnt      = rep_periodo_anterior($fechaDesde, $fechaHasta);
-        $estadisticasAnt = $periodoAnt
-            ? ReporteModel::estadisticasMedico($medicoId, $periodoAnt[0], $periodoAnt[1])
-            : null;
+        extract(self::cargarReporte($medicoId));
+        $pacientes = ReporteModel::pacientesParaFiltro($medicoId);
 
         require_once __DIR__ . '/../views/medico/reportes.php';
     }
@@ -281,21 +269,10 @@ public static function reportes() {
         require_once __DIR__ . '/../models/ReporteModel.php';
         require_once __DIR__ . '/../views/components/reporte_utils.php';
 
-        $uid      = $_SESSION['usuario_id'];
-        $medico   = MedicoModel::findByUsuarioId($uid);
+        $medico   = MedicoModel::findByUsuarioId($_SESSION['usuario_id']);
         $medicoId = $medico['medico_id'];
 
-        $fechaDesde = trim($_GET['fecha_desde'] ?? '');
-        $fechaHasta = trim($_GET['fecha_hasta'] ?? '');
-        $pacienteId = !empty($_GET['paciente_id']) ? (int)$_GET['paciente_id'] : null;
-
-        $historiales  = ReporteModel::historialParaReporte($medicoId, $fechaDesde, $fechaHasta, $pacienteId);
-        $estadisticas = ReporteModel::estadisticasMedico($medicoId, $fechaDesde, $fechaHasta);
-
-        $periodoAnt      = rep_periodo_anterior($fechaDesde, $fechaHasta);
-        $estadisticasAnt = $periodoAnt
-            ? ReporteModel::estadisticasMedico($medicoId, $periodoAnt[0], $periodoAnt[1])
-            : null;
+        extract(self::cargarReporte($medicoId));
 
         $nombreMedico = 'Dr(a). ' . htmlspecialchars($medico['nombre'] . ' ' . $medico['apellido']);
         $especialidad = htmlspecialchars($medico['especialidad'] ?? '');
@@ -303,7 +280,35 @@ public static function reportes() {
         require_once __DIR__ . '/../views/medico/reporte_pdf.php';
         exit();
     }
-      private static function fotoUrl(?string $foto): string {
+
+    private static function cargarReporte($medicoId): array {
+        $fechaDesde  = trim($_GET['fecha_desde'] ?? '');
+        $fechaHasta  = trim($_GET['fecha_hasta'] ?? '');
+        $pacienteId  = !empty($_GET['paciente_id']) ? (int)$_GET['paciente_id'] : null;
+        $tipoSangre  = ReporteModel::tipoValido($_GET['tipo_sangre'] ?? '');
+        $compatibles = $tipoSangre !== '' && !empty($_GET['compatibles']);
+        $tipos       = $tipoSangre !== '' ? [$tipoSangre] : [];
+
+        $historiales  = ReporteModel::historialParaReporte($medicoId, $fechaDesde, $fechaHasta, $pacienteId, $tipos);
+        $estadisticas = ReporteModel::estadisticasMedico($medicoId, $fechaDesde, $fechaHasta, $tipos);
+        $tratamientos = ReporteModel::tratamientosResumen($medicoId, $fechaDesde, $fechaHasta, $tipos);
+        $porDia       = ReporteModel::citasPorDiaSemana($medicoId, $fechaDesde, $fechaHasta, $tipos);
+        $conteoSangre = ReporteModel::conteoSangrePacientes($medicoId);
+        $donantes     = $tipoSangre !== '' ? ReporteModel::pacientesPorSangre($medicoId, $tipoSangre, $compatibles) : [];
+
+        $periodoAnt      = rep_periodo_anterior($fechaDesde, $fechaHasta);
+        $estadisticasAnt = $periodoAnt
+            ? ReporteModel::estadisticasMedico($medicoId, $periodoAnt[0], $periodoAnt[1], $tipos)
+            : null;
+
+        return compact(
+            'fechaDesde', 'fechaHasta', 'pacienteId', 'tipoSangre', 'compatibles',
+            'historiales', 'estadisticas', 'tratamientos', 'porDia', 'conteoSangre',
+            'donantes', 'periodoAnt', 'estadisticasAnt'
+        );
+    }
+
+    private static function fotoUrl(?string $foto): string {
         $archivo = basename((string)$foto);
         if ($archivo !== '' && is_file(__DIR__ . '/../assets/img/' . $archivo)) {
             $base = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/\\');
@@ -342,12 +347,10 @@ public static function reportes() {
         $medico   = MedicoModel::findByUsuarioId($uid);
         $medicoId = (int)($medico['medico_id'] ?? 0);
 
-        // Se lee antes de cambiar nada: después de aceptar/rechazar el médico de la cita puede ser otro.
         $cita = $citaId > 0 ? CitaModel::findById($citaId) : null;
         $quien   = 'Dr(a). ' . trim($_SESSION['nombre'] . ' ' . ($_SESSION['apellido'] ?? ''));
         $cuando  = $cita ? date('d/m/Y', strtotime($cita['fecha'])) . ' a las ' . substr($cita['hora'], 0, 5) : '';
         $paciente = $cita ? trim($cita['nombre'] . ' ' . $cita['apellido']) : '';
-        // Justificación que escribe el médico al rechazar (obligatoria, se le muestra al administrador)
         $motivoRechazo = trim((string)($_POST['motivo'] ?? ''));
         $motivoRechazo = preg_replace('/\s+/u', ' ', $motivoRechazo);
         $motivoRechazo = mb_substr($motivoRechazo, 0, 255);

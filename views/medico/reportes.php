@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="../assets/css/syles_medico.css">
     <link rel="stylesheet" href="../assets/css/tema_cns.css">
     <link rel="icon" type="image/png" href="../assets/img/logo_cns.png">
+    <?= rep_estilos_graficos() ?>
 </head>
 <body>
 <div class="d-flex">
@@ -38,12 +39,38 @@
                 $totalCanceladas  = rep_estado($estadisticas, 'cancelada');
                 $pacUnicos        = (int)$estadisticas['pacientes_unicos'];
 
-                // Valores del periodo anterior (null = no hay comparación)
                 $antCompletadas = $estadisticasAnt ? rep_estado($estadisticasAnt, 'completada') : null;
                 $antPendientes  = $estadisticasAnt ? rep_estado($estadisticasAnt, 'pendiente')  : null;
                 $antCanceladas  = $estadisticasAnt ? rep_estado($estadisticasAnt, 'cancelada')  : null;
                 $antPacientes   = $estadisticasAnt ? (int)$estadisticasAnt['pacientes_unicos']   : null;
+
+                $urlReporte = function (array $extra = []) use ($fechaDesde, $fechaHasta, $pacienteId, $tipoSangre, $compatibles) {
+                    $base = [
+                        'controller'  => 'medico',
+                        'action'      => 'reportes',
+                        'fecha_desde' => $fechaDesde,
+                        'fecha_hasta' => $fechaHasta,
+                        'paciente_id' => $pacienteId,
+                        'tipo_sangre' => $tipoSangre,
+                        'compatibles' => $compatibles ? 1 : null,
+                    ];
+                    $q = array_filter(array_merge($base, $extra), fn($v) => $v !== '' && $v !== null);
+                    return 'index.php?' . http_build_query($q);
+                };
             ?>
+
+            <?php if ($tipoSangre !== ''): ?>
+            <div class="alert alert-danger d-flex align-items-center justify-content-between py-2 mb-3">
+                <span>
+                    <i class="bi bi-droplet-fill me-2"></i>
+                    Mostrando solo pacientes con sangre <strong><?= htmlspecialchars($tipoSangre) ?></strong>.
+                </span>
+                <a class="btn btn-sm btn-outline-danger" href="<?= htmlspecialchars($urlReporte(['tipo_sangre' => null, 'compatibles' => null])) ?>">
+                    <i class="bi bi-x-lg me-1"></i>Quitar filtro
+                </a>
+            </div>
+            <?php endif; ?>
+
             <div class="row g-3 mb-2">
                 <div class="col-md-3">
                     <div class="card border-0 shadow-sm text-center p-3 h-100">
@@ -94,54 +121,178 @@
             </p>
 
             <?php
-                $coloresEstado = ['completada'=>'#198754','pendiente'=>'#ffc107','confirmada'=>'#0d6efd','cancelada'=>'#dc3545'];
-                $pieEstadoLabels = []; $pieEstadoData = []; $pieEstadoColors = [];
-                foreach ($estadisticas['citas_por_estado'] as $e) {
-                    $pieEstadoLabels[] = ucfirst(str_replace('_', ' ', $e['estado']));
-                    $pieEstadoData[]   = (int)$e['total'];
-                    $pieEstadoColors[] = $coloresEstado[$e['estado']] ?? '#6c757d';
-                }
-                $edadConteo   = rep_edad_rangos($historiales);
-                $sangreConteo = rep_sangre_pacientes($historiales);
+                $itemsEstado = rep_items_estado($estadisticas);
+                $itemsDiag   = rep_items_diagnosticos($historiales, 4);
+                $itemsTrat   = rep_items_tratamientos($tratamientos);
+                $totalDiag   = array_sum(array_column($itemsDiag, 'valor'));
+                $totalTrat   = array_sum(array_column($itemsTrat, 'valor'));
             ?>
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-3">
                 <div class="col-lg-4">
                     <div class="card border-0 shadow-sm h-100">
                         <div class="card-body">
-                            <h6 class="fw-bold mb-3"><i class="bi bi-pie-chart-fill me-2"></i>Citas por estado</h6>
-                            <?php if (array_sum($pieEstadoData) === 0): ?>
-                                <p class="text-muted text-center py-5 mb-0">Sin datos para graficar.</p>
-                            <?php else: ?>
-                                <div style="position:relative; height:280px;"><canvas id="pieEstados"></canvas></div>
-                            <?php endif; ?>
+                            <h6 class="fw-bold mb-0"><i class="bi bi-pie-chart-fill me-2"></i>Citas por estado</h6>
+                            <p class="small text-muted mb-3">Cómo terminó la agenda en el periodo</p>
+                            <?= rep_dona($itemsEstado, (string)$totalCitas, 'citas') ?>
                         </div>
                     </div>
                 </div>
                 <div class="col-lg-4">
                     <div class="card border-0 shadow-sm h-100">
                         <div class="card-body">
-                            <h6 class="fw-bold mb-3"><i class="bi bi-person-lines-fill me-2"></i>Pacientes por rango de edad</h6>
-                            <?php if (empty($edadConteo)): ?>
-                                <p class="text-muted text-center py-5 mb-0">Sin datos para graficar.</p>
-                            <?php else: ?>
-                                <div style="position:relative; height:280px;"><canvas id="pieEdad"></canvas></div>
-                            <?php endif; ?>
+                            <h6 class="fw-bold mb-0"><i class="bi bi-clipboard2-pulse me-2"></i>Diagnósticos frecuentes</h6>
+                            <p class="small text-muted mb-3">Los 4 más repetidos; el resto en Otros</p>
+                            <?= rep_dona($itemsDiag, (string)$totalDiag, 'consultas') ?>
                         </div>
                     </div>
                 </div>
                 <div class="col-lg-4">
                     <div class="card border-0 shadow-sm h-100">
                         <div class="card-body">
-                            <h6 class="fw-bold mb-3"><i class="bi bi-droplet-fill me-2"></i>Pacientes por tipo de sangre</h6>
-                            <?php if (empty($sangreConteo)): ?>
-                                <p class="text-muted text-center py-5 mb-0">Sin datos para graficar.</p>
-                            <?php else: ?>
-                                <div style="position:relative; height:280px;"><canvas id="pieSangre"></canvas></div>
+                            <h6 class="fw-bold mb-0"><i class="bi bi-capsule me-2"></i>Tratamientos</h6>
+                            <p class="small text-muted mb-3">Iniciados en el periodo</p>
+                            <?= rep_dona($itemsTrat, (string)$totalTrat, 'tratamientos') ?>
+                            <?php if ($totalTrat > 0): ?>
+                                <?php if ((int)$tratamientos['vencidos'] > 0): ?>
+                                    <p class="rg-nota alerta mb-0"><i class="bi bi-exclamation-triangle me-1"></i><?= (int)$tratamientos['vencidos'] ?> con control vencido</p>
+                                <?php else: ?>
+                                    <p class="rg-nota mb-0">Sin controles vencidos</p>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </div>
                     </div>
                 </div>
             </div>
+
+            <?php
+                $etiquetasDia = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+                $nombresDia   = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+                $maxDia       = max($porDia);
+                $diaTop       = $maxDia > 0 ? array_search($maxDia, $porDia, true) : null;
+
+                $itemsSangre = [];
+                foreach ($conteoSangre as $tipo => $n) {
+                    $esTipo = $tipo !== 'Sin registrar';
+                    $itemsSangre[] = [
+                        'label'  => $tipo,
+                        'valor'  => $n,
+                        'color'  => $esTipo ? rep_color_sangre($tipo) : '#94a3b8',
+                        'href'   => $esTipo ? $urlReporte(['tipo_sangre' => ($tipoSangre === $tipo ? null : $tipo)]) : null,
+                        'activo' => $esTipo && $tipoSangre === $tipo,
+                    ];
+                }
+                $totalPac      = array_sum($conteoSangre);
+                $sinRegistrar  = (int)$conteoSangre['Sin registrar'];
+            ?>
+            <div class="row g-3 mb-4">
+                <div class="col-lg-5">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-fill me-2"></i>Carga por día de la semana</h6>
+                            <p class="small text-muted mb-3">Citas no canceladas del periodo</p>
+                            <?= rep_barras($etiquetasDia, $porDia) ?>
+                            <?php if ($diaTop !== null): ?>
+                                <p class="rg-nota mb-0">Día más cargado: <strong><?= $nombresDia[$diaTop] ?></strong> (<?= $maxDia ?> citas)</p>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <h6 class="fw-bold mb-0"><i class="bi bi-droplet-fill me-2"></i>Pacientes por tipo de sangre</h6>
+                            <p class="small text-muted mb-3">Toca un tipo para ver quiénes lo tienen</p>
+                            <?= rep_dona($itemsSangre, (string)$totalPac, 'pacientes', true) ?>
+                            <?php if ($totalPac > 0 && $sinRegistrar > 0): ?>
+                                <p class="rg-nota alerta mb-0">
+                                    <i class="bi bi-exclamation-triangle me-1"></i>
+                                    <?= $sinRegistrar ?> de <?= $totalPac ?> pacientes no tienen el tipo de sangre registrado.
+                                </p>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <?php if ($tipoSangre !== ''): ?>
+            <?php
+                $nExactos     = count(array_filter($donantes, fn($d) => $d['exacto']));
+                $nCompatibles = count($donantes) - $nExactos;
+            ?>
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                    <span class="fw-bold">
+                        <i class="bi bi-people me-2"></i>
+                        Pacientes con sangre <span class="badge bg-danger"><?= htmlspecialchars($tipoSangre) ?></span>
+                        <span class="badge bg-secondary ms-1"><?= $nExactos ?> con el mismo tipo</span>
+                        <?php if ($compatibles): ?>
+                            <span class="badge bg-info text-dark ms-1"><?= $nCompatibles ?> compatibles</span>
+                        <?php endif; ?>
+                    </span>
+                    <?php if ($compatibles): ?>
+                        <a class="btn btn-sm btn-outline-secondary" href="<?= htmlspecialchars($urlReporte(['compatibles' => null])) ?>">Solo el mismo tipo</a>
+                    <?php else: ?>
+                        <a class="btn btn-sm btn-outline-danger" href="<?= htmlspecialchars($urlReporte(['compatibles' => 1])) ?>">
+                            <i class="bi bi-plus-circle me-1"></i>Incluir donantes compatibles
+                        </a>
+                    <?php endif; ?>
+                </div>
+                <?php if (empty($donantes)): ?>
+                    <div class="card-body text-center text-muted py-5">
+                        <i class="bi bi-droplet fs-1 d-block mb-2"></i>
+                        Ninguno de tus pacientes tiene registrado el tipo <?= htmlspecialchars($tipoSangre) ?>.
+                        <?php if (!$compatibles): ?>
+                            <div class="mt-2"><a href="<?= htmlspecialchars($urlReporte(['compatibles' => 1])) ?>">Buscar también donantes compatibles</a></div>
+                        <?php endif; ?>
+                    </div>
+                <?php else: ?>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="ps-4 py-3">Paciente</th>
+                                <th>CI</th>
+                                <th class="text-center">Sangre</th>
+                                <th>Edad</th>
+                                <th>Teléfono</th>
+                                <th>Última visita</th>
+                                <th class="text-center">Citas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($donantes as $d): ?>
+                            <?php $edad = rep_edad($d['fecha_nac'] ?? null); ?>
+                            <tr>
+                                <td class="ps-4 fw-bold"><?= htmlspecialchars($d['nombre'] . ' ' . $d['apellido']) ?></td>
+                                <td class="text-muted"><?= htmlspecialchars($d['ci']) ?></td>
+                                <td class="text-center">
+                                    <span class="badge bg-danger"><?= htmlspecialchars($d['tipo_sangre']) ?></span>
+                                    <?php if (!$d['exacto']): ?><div><small class="text-muted">compatible</small></div><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?= $edad !== null ? $edad . ' años' : '—' ?>
+                                    <?php if ($edad !== null && $edad < 18): ?><span class="badge bg-warning text-dark ms-1">Menor</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if (!empty($d['telefono'])): ?>
+                                        <a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', $d['telefono'])) ?>" class="text-decoration-none">
+                                            <i class="bi bi-telephone me-1"></i><?= htmlspecialchars($d['telefono']) ?>
+                                        </a>
+                                    <?php else: ?><span class="text-muted">Sin teléfono</span><?php endif; ?>
+                                </td>
+                                <td class="text-muted"><?= !empty($d['ultima_visita']) ? rep_fecha($d['ultima_visita']) : '—' ?></td>
+                                <td class="text-center"><?= (int)$d['total_citas'] ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer bg-white small text-muted">
+                    Solo aparecen pacientes que han tenido citas contigo. Verifica la aptitud del donante antes de contactarlo.
+                </div>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
 
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-body">
@@ -150,12 +301,12 @@
                         <input type="hidden" name="controller" value="medico">
                         <input type="hidden" name="action" value="reportes">
 
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <label class="form-label small fw-semibold">Desde</label>
                             <input type="date" name="fecha_desde" class="form-control"
                                    value="<?= htmlspecialchars($fechaDesde) ?>">
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <label class="form-label small fw-semibold">Hasta</label>
                             <input type="date" name="fecha_hasta" class="form-control"
                                    value="<?= htmlspecialchars($fechaHasta) ?>">
@@ -171,6 +322,19 @@
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Tipo de sangre</label>
+                            <select name="tipo_sangre" class="form-select">
+                                <option value="">— Todos —</option>
+                                <?php foreach (ReporteModel::TIPOS_SANGRE as $t): ?>
+                                    <option value="<?= htmlspecialchars($t) ?>" <?= $tipoSangre === $t ? 'selected' : '' ?>><?= htmlspecialchars($t) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" name="compatibles" value="1" id="chkCompat" <?= $compatibles ? 'checked' : '' ?>>
+                                <label class="form-check-label small" for="chkCompat">Incluir compatibles</label>
+                            </div>
                         </div>
                         <div class="col-md-3 d-flex gap-2">
                             <button type="submit" class="btn btn-primary flex-grow-1">
@@ -191,8 +355,11 @@
                         <i class="bi bi-journal-medical me-2"></i>
                         Historial Clínico
                         <span class="badge bg-secondary ms-2"><?= count($historiales) ?> registros</span>
+                        <?php if ($tipoSangre !== ''): ?>
+                            <span class="badge bg-danger ms-1"><?= htmlspecialchars($tipoSangre) ?></span>
+                        <?php endif; ?>
                     </span>
-                    <?php if (!empty($historiales)): ?>
+                    <?php if (!empty($historiales) || !empty($donantes)): ?>
                     <?php
                         $qsPdf = http_build_query(array_filter([
                             'controller'  => 'medico',
@@ -200,6 +367,8 @@
                             'fecha_desde' => $fechaDesde,
                             'fecha_hasta' => $fechaHasta,
                             'paciente_id' => $pacienteId,
+                            'tipo_sangre' => $tipoSangre,
+                            'compatibles' => $compatibles ? 1 : null,
                         ], fn($v) => $v !== '' && $v !== null));
                     ?>
                     <a href="index.php?<?= htmlspecialchars($qsPdf) ?>"
@@ -291,38 +460,6 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-<script>
-function crearPastel(id, labels, data, colors) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    new Chart(el, {
-        type: 'pie',
-        data: { labels: labels, datasets: [{ data: data, backgroundColor: colors, borderColor: '#fff', borderWidth: 2 }] },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'bottom' },
-                tooltip: {
-                    callbacks: {
-                        label: function (ctx) {
-                            const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
-                            const pct = total ? ((ctx.parsed / total) * 100).toFixed(1) : 0;
-                            return ' ' + ctx.label + ': ' + ctx.parsed + ' (' + pct + '%)';
-                        }
-                    }
-                }
-            }
-        }
-    });
-}
-crearPastel('pieEstados', <?= json_encode($pieEstadoLabels) ?>, <?= json_encode($pieEstadoData) ?>, <?= json_encode($pieEstadoColors) ?>);
-crearPastel('pieEdad',    <?= json_encode(array_keys($edadConteo)) ?>, <?= json_encode(array_values($edadConteo)) ?>,
-    ['#2a9d82','#0d6efd','#ffc107','#fd7e14','#6f42c1','#6c757d']);
-crearPastel('pieSangre',  <?= json_encode(array_keys($sangreConteo)) ?>, <?= json_encode(array_values($sangreConteo)) ?>,
-    ['#dc3545','#fd7e14','#ffc107','#198754','#0dcaf0','#0d6efd','#6f42c1','#d63384','#6c757d']);
-</script>
 <script src="../assets/js/sidebar.js"></script>
 </body>
 </html>
