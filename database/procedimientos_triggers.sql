@@ -610,23 +610,23 @@ CREATE TRIGGER trg_historial_aud_insert AFTER INSERT ON historial FOR EACH ROW
 BEGIN
     CALL sp_registrar_auditoria('historial', 'INSERT', NEW.id, NULL,
         JSON_OBJECT('id', NEW.id, 'cita_id', NEW.cita_id, 'diagnostico', NEW.diagnostico,
-                    'observacion', NEW.observacion, 'presion_sistolica', NEW.presion_sistolica, 'presion_diastolica', NEW.presion_diastolica,
+                    'observacion', NEW.observacion, 'receta_texto', NEW.receta_texto, 'presion_sistolica', NEW.presion_sistolica, 'presion_diastolica', NEW.presion_diastolica,
                     'peso', NEW.peso, 'talla', NEW.talla));
 END$$
 
 CREATE TRIGGER trg_historial_aud_update AFTER UPDATE ON historial FOR EACH ROW
 BEGIN
     IF NOT (OLD.cita_id <=> NEW.cita_id AND OLD.diagnostico <=> NEW.diagnostico
-            AND OLD.observacion <=> NEW.observacion
+            AND OLD.observacion <=> NEW.observacion AND OLD.receta_texto <=> NEW.receta_texto
             AND OLD.presion_sistolica <=> NEW.presion_sistolica
             AND OLD.presion_diastolica <=> NEW.presion_diastolica
             AND OLD.peso <=> NEW.peso AND OLD.talla <=> NEW.talla) THEN
         CALL sp_registrar_auditoria('historial', 'UPDATE', NEW.id,
             JSON_OBJECT('id', OLD.id, 'cita_id', OLD.cita_id, 'diagnostico', OLD.diagnostico,
-                        'observacion', OLD.observacion, 'presion_sistolica', OLD.presion_sistolica, 'presion_diastolica', OLD.presion_diastolica,
+                        'observacion', OLD.observacion, 'receta_texto', OLD.receta_texto, 'presion_sistolica', OLD.presion_sistolica, 'presion_diastolica', OLD.presion_diastolica,
                         'peso', OLD.peso, 'talla', OLD.talla),
             JSON_OBJECT('id', NEW.id, 'cita_id', NEW.cita_id, 'diagnostico', NEW.diagnostico,
-                        'observacion', NEW.observacion, 'presion_sistolica', NEW.presion_sistolica, 'presion_diastolica', NEW.presion_diastolica,
+                        'observacion', NEW.observacion, 'receta_texto', NEW.receta_texto, 'presion_sistolica', NEW.presion_sistolica, 'presion_diastolica', NEW.presion_diastolica,
                         'peso', NEW.peso, 'talla', NEW.talla));
     END IF;
 END$$
@@ -635,7 +635,7 @@ CREATE TRIGGER trg_historial_aud_delete AFTER DELETE ON historial FOR EACH ROW
 BEGIN
     CALL sp_registrar_auditoria('historial', 'DELETE', OLD.id,
         JSON_OBJECT('id', OLD.id, 'cita_id', OLD.cita_id, 'diagnostico', OLD.diagnostico,
-                    'observacion', OLD.observacion, 'presion_sistolica', OLD.presion_sistolica, 'presion_diastolica', OLD.presion_diastolica,
+                    'observacion', OLD.observacion, 'receta_texto', OLD.receta_texto, 'presion_sistolica', OLD.presion_sistolica, 'presion_diastolica', OLD.presion_diastolica,
                     'peso', OLD.peso, 'talla', OLD.talla),
         NULL);
 END$$

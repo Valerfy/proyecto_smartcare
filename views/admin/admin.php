@@ -1,5 +1,22 @@
-
 <?php
+// Errores por campo y valores escritos (los envía el controlador si algo falló)
+$errores = $errores ?? [];
+$old     = $old     ?? [];
+$h       = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+$val     = function (string $campo) use ($old, $editarUsuario) {
+    if (array_key_exists($campo, $old)) return $old[$campo];
+    return $editarUsuario ? ($editarUsuario[$campo] ?? '') : '';
+};
+$rolSel = $old['rol'] ?? ($editarUsuario['rol'] ?? 'paciente');
+$espSel = (string)($old['especialidad'] ?? ($editarMedico['especialidad_id'] ?? ''));
+// Un campo del formulario: input + mensaje de error debajo (mismo patrón que el login)
+$campo = function (string $col, string $name, string $type, string $placeholder, string $attrs = '') use ($errores, $val, $h) {
+    $msg   = $errores[$name] ?? '';
+    $value = $type === 'password' ? '' : $val($name);
+    echo '<div class="' . $col . ' vf' . ($msg ? ' is-invalid' : '') . '">';
+    echo '<input type="' . $type . '" name="' . $name . '" class="form-control" value="' . $h($value) . '" placeholder="' . $h($placeholder) . '" ' . $attrs . '>';
+    echo '<div class="vf-msg">' . $h($msg) . '</div></div>';
+};
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -11,8 +28,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/styles_adm.css">
+    <link rel="stylesheet" href="../assets/css/tema_cns.css">
+    <link rel="icon" type="image/png" href="../assets/img/logo_cns.png">
 </head>
-<body>
+<body class="panel-admin">
 
     
 <div class="d-flex">
@@ -43,66 +62,42 @@
             <div class="card-body">
                 <form method="POST"
                       action="index.php?controller=admin&action=index<?= $editarUsuario ? '&editar=' . $editarUsuario['id'] : '' ?>"
-                      class="row g-3">
+                      class="row g-3" data-form="usuario" data-edicion="<?= $editarUsuario ? '1' : '0' ?>" novalidate autocomplete="off">
                     <?php if ($editarUsuario): ?>
                         <input type="hidden" name="id" value="<?= $editarUsuario['id'] ?>">
                     <?php endif; ?>
 
-                    <div class="col-md-2">
-                        <input type="text" name="nombre" class="form-control"
-                               value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['nombre']) : '' ?>"
-                               placeholder="Nombre" required>
-                    </div>
-                    <div class="col-md-2">
-                        <input type="text" name="ap_paterno" class="form-control"
-                               value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['ap_paterno'] ?? '') : '' ?>"
-                               placeholder="Apellido paterno" required>
-                    </div>
-                    <div class="col-md-2">
-                        <input type="text" name="ap_materno" class="form-control"
-                               value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['ap_materno'] ?? '') : '' ?>"
-                               placeholder="Apellido materno (opcional)">
-                    </div>
-                    <div class="col-md-2">
-                        <input type="text" name="ci" class="form-control"
-                               value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['ci'] ?? '') : '' ?>"
-                               placeholder="CI" required>
-                    </div>
-                    <div class="col-md-4">
-                        <input type="text" name="matricula" class="form-control"
-                               value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['matricula'] ?? '') : '' ?>"
-                               placeholder="Matrícula / Nº asegurado">
-                    </div>
+                    <?php
+                    $campo('col-md-2', 'nombre',     'text', 'Nombre',                      'maxlength="40"');
+                    $campo('col-md-2', 'ap_paterno', 'text', 'Apellido paterno',            'maxlength="40"');
+                    $campo('col-md-2', 'ap_materno', 'text', 'Apellido materno (opcional)', 'maxlength="40"');
+                    $campo('col-md-2', 'ci',         'text', 'CI',                          'maxlength="13"');
+                    $campo('col-md-4', 'matricula',  'text', 'Matrícula / Nº asegurado',    'maxlength="20"');
+                    ?>
 
-                    <div class="col-md-6" id="campo-especialidad" style="display: none;">
+                    <div class="col-md-6 vf<?= isset($errores['especialidad']) ? ' is-invalid' : '' ?>" id="campo-especialidad" style="display: none;">
                         <select name="especialidad" class="form-control">
                             <option value="">Seleccione especialidad</option>
-                            <?php foreach ($especialidades as $e): ?>
-                                <option value="<?= $e['id'] ?>"
-                                    <?= (isset($editarMedico['especialidad_id']) && $editarMedico['especialidad_id'] == $e['id']) ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars($e['nombre']) ?>
+                            <?php foreach ($especialidades as $esp): ?>
+                                <option value="<?= $esp['id'] ?>" <?= $espSel === (string)$esp['id'] ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($esp['nombre']) ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
+                        <div class="vf-msg"><?= $h($errores['especialidad'] ?? '') ?></div>
                     </div>
 
-                    <div class="col-md-4">
-                        <input type="email" name="correo" id="correo" class="form-control"
-                               value="<?= $editarUsuario ? htmlspecialchars($editarUsuario['correo']) : '' ?>"
-                               placeholder="Correo electrónico" required>
-                    </div>
+                    <?php
+                    $campo('col-md-4', 'correo', 'email', 'Correo electrónico', 'id="correo" maxlength="120"');
+                    $campo('col-md-3', 'clave', 'password', $editarUsuario ? 'Nueva contraseña (opcional)' : 'Contraseña',
+                           'maxlength="72" autocomplete="new-password"');
+                    ?>
                     <div class="col-md-3">
-                        <input type="password" name="clave" class="form-control"
-                               placeholder="<?= $editarUsuario ? 'Nueva contraseña (opcional)' : 'Contraseña' ?>"
-                               autocomplete="new-password"
-                               <?= $editarUsuario ? '' : 'required' ?>>
-                    </div>
-                    <div class="col-md-3">
-                        <select name="rol" id="rol" class="form-select" required>
-                            <option value="paciente"      <?= ($editarUsuario && $editarUsuario['rol'] == 'paciente')      ? 'selected' : '' ?>>Paciente</option>
-                            <option value="medico"        <?= ($editarUsuario && $editarUsuario['rol'] == 'medico')        ? 'selected' : '' ?>>Médico</option>
-                            <option value="recepcionista" <?= ($editarUsuario && $editarUsuario['rol'] == 'recepcionista') ? 'selected' : '' ?>>Recepcionista</option>
-                            <option value="admin"         <?= ($editarUsuario && $editarUsuario['rol'] == 'admin')         ? 'selected' : '' ?>>Administrador</option>
+                        <select name="rol" id="rol" class="form-select">
+                            <option value="paciente"      <?= $rolSel === 'paciente'      ? 'selected' : '' ?>>Paciente</option>
+                            <option value="medico"        <?= $rolSel === 'medico'        ? 'selected' : '' ?>>Médico</option>
+                            <option value="recepcionista" <?= $rolSel === 'recepcionista' ? 'selected' : '' ?>>Recepcionista</option>
+                            <option value="admin"         <?= $rolSel === 'admin'         ? 'selected' : '' ?>>Administrador</option>
                         </select>
                     </div>
 
@@ -226,11 +221,14 @@ function generarCorreo() {
     if (correoManual) return;
     const dominios = { admin: '@cns.com', medico: '@cns.org.bo', recepcionista: '@cns.rec.bo' };
     const dominio  = dominios[rolSelect.value] ?? '';
-    const nombre   = nombreInput.value.trim().toLowerCase();
-    const apellido = apellidoInput.value.trim().toLowerCase();
+    // Sin tildes ni espacios (María José → mariajose) para que el correo generado siempre sea válido
+    const limpio   = t => t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    const nombre   = limpio(nombreInput.value);
+    const apellido = limpio(apellidoInput.value);
     if (nombre && apellido && dominio) {
         correoInput.value    = `${nombre}.${apellido}${dominio}`;
         correoInput.readOnly = true;
+        if (correoInput.dataset.touched || correoInput.closest('.vf').classList.contains('is-invalid')) validar(correoInput);
     } else {
         correoInput.readOnly = false;
     }
@@ -241,7 +239,80 @@ nombreInput.addEventListener('input',  generarCorreo);
 apellidoInput.addEventListener('input', generarCorreo);
 correoInput.addEventListener('input',  () => { correoManual = true; });
 
-window.addEventListener('load', () => { toggleMedicoFields(); generarCorreo(); });
+// ---------- Validación por campo (mismo comportamiento que el login) ----------
+const formUsuario = document.querySelector('form[data-form="usuario"]');
+const esEdicion   = formUsuario.dataset.edicion === '1';
+const nameRe = /^\p{L}+(?: \p{L}+)*$/u;
+const mailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const esMedico = () => rolSelect.value === 'medico';
+const persona = (que, obligatorio) => v => !v ? (obligatorio ? 'Ingresa ' + que + '.' : '')
+    : v.length < 2 || v.length > 40 ? 'Entre 2 y 40 caracteres.'
+    : !nameRe.test(v) ? 'Solo letras y espacios.' : '';
+const reglas = {
+    nombre:       persona('el nombre', true),
+    ap_paterno:   persona('el apellido paterno', true),
+    ap_materno:   persona('el apellido materno', false),
+    ci:           v => !v ? 'Ingresa el CI.' : !/^\d{5,9}(-[0-9A-Z]{1,2})?$/.test(v) ? 'CI inválido (ej: 1234567 o 1234567-1A).' : '',
+    matricula:    v => !v ? (esMedico() ? 'Ingresa el número de matrícula.' : '')
+                       : !/^[A-Za-z0-9\-]{3,20}$/.test(v) ? '3 a 20 letras, números o guiones.' : '',
+    especialidad: v => esMedico() && !v ? 'Selecciona una especialidad.' : '',
+    correo:       v => !v ? 'Ingresa el correo.' : v.length > 120 || !mailRe.test(v) ? 'Correo electrónico inválido.' : '',
+    clave:        v => !v ? (esEdicion ? '' : 'Ingresa una contraseña.')
+                       : v.length < 8 ? 'Mínimo 8 caracteres.' : v.length > 72 ? 'Máximo 72 caracteres.'
+                       : !/[A-Za-z]/.test(v) || !/\d/.test(v) ? 'Incluye al menos una letra y un número.' : ''
+};
+const camposVf = Object.keys(reglas).map(n => formUsuario.elements[n]);
+
+function validar(input) {
+    const wrap = input.closest('.vf'), v = input.type === 'password' ? input.value : input.value.trim();
+    const msg = reglas[input.name](v);
+    wrap.classList.toggle('is-invalid', !!msg);
+    wrap.classList.toggle('is-valid', !msg && v !== '');
+    wrap.querySelector('.vf-msg').textContent = msg;
+    return !msg;
+}
+
+camposVf.forEach(input => {
+    input.addEventListener('input', () => {
+        if (input.name === 'ci') input.value = input.value.toUpperCase().replace(/[^0-9A-Z\-]/g, '');
+        if (input.dataset.touched || input.closest('.vf').classList.contains('is-invalid')) validar(input);
+    });
+    input.addEventListener('blur', () => {
+        if (['nombre', 'ap_paterno', 'ap_materno'].includes(input.name)) input.value = input.value.trim().replace(/\s+/g, ' ');
+        if (input.value !== '' || input.dataset.touched) { input.dataset.touched = '1'; validar(input); }
+    });
+    if (input.tagName === 'SELECT') input.addEventListener('change', () => { input.dataset.touched = '1'; validar(input); });
+});
+
+// Al cambiar el rol cambian los requisitos (matrícula y especialidad): se revalidan si ya se tocaron
+rolSelect.addEventListener('change', () => {
+    ['matricula', 'especialidad'].forEach(n => {
+        const i = formUsuario.elements[n];
+        if (i.dataset.touched || i.closest('.vf').classList.contains('is-invalid')) validar(i);
+    });
+});
+
+const btnGuardar = formUsuario.querySelector('button[type="submit"]');
+formUsuario.addEventListener('submit', ev => {
+    let primero = null;
+    camposVf.forEach(i => { i.dataset.touched = '1'; if (!validar(i) && !primero) primero = i; });
+    if (primero) {
+        ev.preventDefault();
+        primero.focus();
+        formUsuario.classList.remove('vf-shake'); void formUsuario.offsetWidth; formUsuario.classList.add('vf-shake');
+        return;
+    }
+    btnGuardar.disabled = true;   // evita enviar dos veces
+});
+window.addEventListener('pageshow', () => { btnGuardar.disabled = false; });
+
+window.addEventListener('load', () => {
+    // Si el servidor rechazó el correo (por ejemplo, ya existe), se deja editarlo en vez de regenerarlo
+    if (correoInput.closest('.vf').classList.contains('is-invalid')) { correoManual = true; correoInput.readOnly = false; }
+    toggleMedicoFields(); generarCorreo();
+    const primero = formUsuario.querySelector('.vf.is-invalid input, .vf.is-invalid select');
+    if (primero) primero.focus();
+});
 </script>
 <script src="../assets/js/sidebar.js"></script>
 </body>

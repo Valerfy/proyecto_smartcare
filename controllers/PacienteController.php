@@ -142,20 +142,27 @@ class PacienteController {
         $mensaje    = '';
         $errores    = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $nombre      = trim($_POST['nombre']    ?? '');
-            $ap_paterno  = preg_replace('/\s+/', ' ', trim($_POST['ap_paterno'] ?? ''));
-            $ap_materno  = preg_replace('/\s+/', ' ', trim($_POST['ap_materno'] ?? ''));
+            // Nombre, apellidos, fecha de nacimiento y CI NO son editables:
+            // siempre se toman de la base de datos, nunca de lo que llegue en el POST.
+            $nombre      = $usuario['nombre'];
+            $ap_paterno  = $usuario['ap_paterno'] ?? '';
+            $ap_materno  = $usuario['ap_materno'] ?? '';
+            $fecha_nac   = $usuario['fecha_nac']  ?? '';
             $telefono    = trim($_POST['telefono']  ?? '');
-            $fecha_nac   = $_POST['fecha_nac']      ?? '';
             $direccion   = preg_replace('/\s+/', ' ', trim($_POST['direccion'] ?? ''));
+            $ocupacion   = preg_replace('/\s+/', ' ', trim($_POST['ocupacion'] ?? ''));
+
+            $errOcupacion = null;
+            $lo = mb_strlen($ocupacion);
+            if ($ocupacion === '')
+                $errOcupacion = 'Ingresa tu ocupación.';
+            elseif ($lo < 3 || $lo > 50 || !preg_match('/^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ .,\-]+$/u', $ocupacion))
+                $errOcupacion = 'Ocupación inválida (3 a 50 letras).';
 
             $errores = array_filter([
-                Validador::nombre($nombre, 'Nombre'),
-                Validador::nombre($ap_paterno, 'Apellido paterno'),
-                Validador::apellidoOpcional($ap_materno, 'Apellido materno'),
                 Validador::telefono($telefono),
-                Validador::fechaNacimiento((string)$fecha_nac),
                 Validador::direccion($direccion),
+                $errOcupacion,
             ]);
 
             // La foto se valida por su CONTENIDO real (no por el nombre que traiga)
@@ -180,6 +187,7 @@ class PacienteController {
                     $uid, $nombre, $ap_paterno, $ap_materno,
                     $usuario['ci'], $fecha_nac, $telefono, $direccion
                 );
+                UsuarioModel::actualizarOcupacionPaciente($uid, $ocupacion);
                 if ($foto_nombre !== ($usuario['foto'] ?? null)) {
                     UsuarioModel::actualizarFoto($uid, $foto_nombre);
                 }
@@ -190,7 +198,7 @@ class PacienteController {
                 $fotoPerfil = self::fotoUrl($usuario['foto'] ?? '', $uid);
             } else {
                 // se muestran los datos que el paciente escribió, no los viejos
-                $usuario = array_merge($usuario, compact('nombre', 'ap_paterno', 'ap_materno', 'telefono', 'fecha_nac', 'direccion'));
+                $usuario = array_merge($usuario, compact('telefono', 'direccion', 'ocupacion'));
             }
         }
         $userData = $usuario;
@@ -245,7 +253,7 @@ class PacienteController {
             $base = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/\\');
             return $base . '/assets/img/' . rawurlencode($archivo);
         }
-        return 'https://i.pravatar.cc/64?u=' . $uid;
+        return '../assets/img/logo_cns.png';
     }
 
     private static function requireAuth(string $rol): void {

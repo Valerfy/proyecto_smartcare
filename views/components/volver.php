@@ -38,11 +38,11 @@ if (!$__vSolo && $__vUrl):
     if (!defined('VS_VOLVER_CSS')):
         define('VS_VOLVER_CSS', true); ?>
 <style>
-.vs-volver{display:inline-block;margin:0 0 16px;padding:6px 14px;border:1px solid #6c757d;border-radius:8px;
-  color:#495057;background:transparent;font:inherit;font-size:14px;line-height:1.4;text-decoration:none;cursor:pointer}
-.vs-volver:hover{background:#6c757d;color:#fff}
-.vs-volver--oscuro{border-color:#cbd5e1;color:#f8fafc}
-.vs-volver--oscuro:hover{background:#8b5cf6;border-color:#8b5cf6;color:#fff}
+.vs-volver{display:inline-block;margin:0 0 16px;padding:7px 16px;border:1.5px solid #0b6b57;border-radius:12px;font-weight:600;
+  color:#0b6b57;background:transparent;font:inherit;font-size:14px;line-height:1.4;text-decoration:none;cursor:pointer}
+.vs-volver:hover{background:#0b6b57;color:#fff}
+.vs-volver--oscuro{border-color:#0b6b57;color:#0b6b57}
+.vs-volver--oscuro:hover{background:#0b6b57;border-color:#0b6b57;color:#fff}
 </style>
 <?php endif; ?>
 <a href="<?= htmlspecialchars($__vUrl) ?>" class="vs-volver<?= $__vTema === 'oscuro' ? ' vs-volver--oscuro' : '' ?>">&larr; Volver</a>

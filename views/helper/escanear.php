@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8"><title>Escanear ficha</title>
-<link rel="stylesheet" href="../assets/css/styles_helper.css"></head>
+<link rel="stylesheet" href="../assets/css/styles_helper.css">    <link rel="stylesheet" href="../assets/css/tema_cns.css">
+    <link rel="icon" type="image/png" href="../assets/img/logo_cns.png">
+</head>
 <body>
 <div class="card">
   <h2>Escanear ficha del paciente</h2>

@@ -13,6 +13,8 @@ if (!isset($_SESSION['usuario_id'])) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="../assets/css/styles.css">
+    <link rel="stylesheet" href="../assets/css/tema_cns.css">
+    <link rel="icon" type="image/png" href="../assets/img/logo_cns.png">
 </head>
 <body>
 <div class="d-flex">
@@ -29,7 +31,7 @@ if (!isset($_SESSION['usuario_id'])) {
                 <div class="ms-auto d-flex align-items-center gap-3">
                     <img src="<?= $fotoPerfil ?>" class="rounded-circle" width="40"
                          alt="Foto de perfil"
-                         onerror="this.src='https://i.pravatar.cc/48?u=<?= $_SESSION['usuario_id'] ?>';">
+                         onerror="this.onerror=null;this.src='../assets/img/logo_cns.png'">
                     <div>
                         <span class="fw-bold text-dark"><?= htmlspecialchars($_SESSION['nombre'] . ' ' . $_SESSION['apellido']) ?></span>
                         <small class="d-block text-muted"><?= htmlspecialchars($_SESSION['rol']) ?></small>
@@ -56,7 +58,7 @@ if (!isset($_SESSION['usuario_id'])) {
                         <div class="card-body">
                             <img src="<?= $fotoPerfil ?>" class="rounded-circle mb-3" width="150"
                                  alt="Foto de perfil"
-                                 onerror="this.src='https://i.pravatar.cc/150?u=<?= $_SESSION['usuario_id'] ?>';">
+                                 onerror="this.onerror=null;this.src='../assets/img/logo_cns.png'">
                             <h4><?= htmlspecialchars($userData['nombre'] . ' ' . $userData['apellido']) ?></h4>
                             <p class="text-muted"><?= ucfirst(htmlspecialchars($userData['rol'])) ?></p>
                         </div>
@@ -74,19 +76,33 @@ if (!isset($_SESSION['usuario_id'])) {
                                 <div class="row mb-3">
                                     <div class="col-md-4">
                                         <label class="form-label">Nombre</label>
-                                        <input type="text" name="nombre" class="form-control"
-                                               value="<?= htmlspecialchars($userData['nombre']) ?>" required>
+                                        <input type="text" class="form-control"
+                                               value="<?= htmlspecialchars($userData['nombre']) ?>" disabled>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label">Apellido paterno</label>
-                                        <input type="text" name="ap_paterno" class="form-control"
-                                               value="<?= htmlspecialchars($userData['ap_paterno'] ?? '') ?>" required>
+                                        <input type="text" class="form-control"
+                                               value="<?= htmlspecialchars($userData['ap_paterno'] ?? '') ?>" disabled>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label">Apellido materno</label>
-                                        <input type="text" name="ap_materno" class="form-control"
-                                               value="<?= htmlspecialchars($userData['ap_materno'] ?? '') ?>">
+                                        <input type="text" class="form-control"
+                                               value="<?= htmlspecialchars($userData['ap_materno'] ?? '') ?>" disabled>
                                     </div>
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">CI</label>
+                                        <input type="text" class="form-control"
+                                               value="<?= htmlspecialchars($userData['ci'] ?? '') ?>" disabled>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Fecha de Nacimiento</label>
+                                        <input type="date" class="form-control"
+                                               value="<?= htmlspecialchars($userData['fecha_nac'] ?? '') ?>" disabled>
+                                    </div>
+                                    <div class="form-text">Nombre, apellidos, CI y fecha de nacimiento no se pueden modificar. Si hay un error, acude a recepción.</div>
                                 </div>
 
                                 <div class="mb-3">
@@ -95,16 +111,17 @@ if (!isset($_SESSION['usuario_id'])) {
                                            value="<?= htmlspecialchars($userData['correo']) ?>" disabled>
                                 </div>
 
-                                <div class="mb-3">
-                                    <label class="form-label">Teléfono</label>
-                                    <input type="tel" name="telefono" class="form-control" required maxlength="8" pattern="[67][0-9]{7}" inputmode="numeric" title="8 dígitos, empieza con 6 o 7"
-                                           value="<?= htmlspecialchars($userData['telefono'] ?? '') ?>">
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Fecha de Nacimiento</label>
-                                    <input type="date" name="fecha_nac" class="form-control" required min="<?= date('Y-m-d', strtotime('-110 years')) ?>" max="<?= date('Y-m-d', strtotime('-18 years')) ?>"
-                                           value="<?= htmlspecialchars($userData['fecha_nac'] ?? '') ?>">
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Teléfono</label>
+                                        <input type="tel" name="telefono" class="form-control" required maxlength="8" pattern="[67][0-9]{7}" inputmode="numeric" title="8 dígitos, empieza con 6 o 7"
+                                               value="<?= htmlspecialchars($userData['telefono'] ?? '') ?>">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Ocupación</label>
+                                        <input type="text" name="ocupacion" class="form-control" required minlength="3" maxlength="50"
+                                               value="<?= htmlspecialchars($userData['ocupacion'] ?? '') ?>">
+                                    </div>
                                 </div>
 
                                 <div class="mb-3">

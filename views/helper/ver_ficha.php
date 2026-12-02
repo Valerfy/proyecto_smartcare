@@ -11,6 +11,8 @@ $colorEstado = $colores[$cita['estado']] ?? '#6c757d';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ficha de Atención #<?= $numero_ficha ?></title>
     <link rel="stylesheet" href="../assets/css/styles_helper.css">
+    <link rel="stylesheet" href="../assets/css/tema_cns.css">
+    <link rel="icon" type="image/png" href="../assets/img/logo_cns.png">
 </head>
 <body>
 

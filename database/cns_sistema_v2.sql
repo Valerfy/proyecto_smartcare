@@ -187,6 +187,7 @@ CREATE TABLE `historial` (
   `cita_id` int(10) UNSIGNED NOT NULL,
   `diagnostico` text DEFAULT NULL,
   `observacion` text DEFAULT NULL,
+  `receta_texto` text DEFAULT NULL,
   `presion_sistolica` smallint(5) UNSIGNED DEFAULT NULL,
   `presion_diastolica` smallint(5) UNSIGNED DEFAULT NULL,
   `peso` decimal(5,2) DEFAULT NULL,

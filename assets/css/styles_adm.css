@@ -23,19 +23,19 @@
             padding: 12px 16px; 
             margin-bottom: 6px; 
             border-radius: 10px; 
-            color: #cbd5e1; 
+            color: #000000; 
             text-decoration: none; 
             transition: all 0.2s ease; 
             font-weight: 500; 
         }
         .sidebar a:hover { 
             background: rgba(139, 92, 246, 0.15); 
-            color: #ffffff; 
+            color: #000000; 
             transform: translateX(5px); 
         }
         .sidebar a.active { 
             background: linear-gradient(135deg, #8b5cf6, #6366f1); 
-            color: white; 
+            color: rgb(0, 0, 0); 
             box-shadow: 0 8px 20px rgba(139, 92, 246, 0.25); 
         }
         .nav-link { 
@@ -44,7 +44,7 @@
         }
         .nav-link:hover { 
             background: rgba(139,92,246,0.15); 
-            color: white !important; 
+            color: rgb(0, 0, 0) !important; 
         }
         .nav-link.active { 
             background: var(--primary); 
@@ -57,7 +57,7 @@
             border-radius: 14px; 
         }
         .card-header { 
-            color: white; 
+            color: rgb(0, 0, 0); 
             background: transparent; 
             border-bottom: 1px solid rgba(255,255,255,0.08); 
         }
@@ -65,14 +65,14 @@
         .form-control, .form-select, #buscador {
             background: #0f172a;
             border: 1px solid #334155;
-            color: #f8fafc !important;
+            color: #000000 !important;
             border-radius: 10px;
         }
 
         .form-control::placeholder,
         .form-select::placeholder,
         #buscador::placeholder {
-            color: #94a3b8 !important;
+            color: #000000 !important;
             opacity: 1;
         }
 
@@ -82,7 +82,7 @@
             background: #1e2937;
             border-color: #8b5cf6;
             box-shadow: 0 0 0 0.2rem rgba(139, 92, 246, 0.25);
-            color: #f8fafc !important;
+            color: #000000 !important;
         }
 
         .table { 
@@ -92,7 +92,7 @@
         }
         .table thead th { 
             background: #1e293b; 
-            color: #e2e8f0; 
+            color: #000000; 
             border: none; 
             padding: 14px 12px; 
         }
@@ -136,7 +136,7 @@
     border: none;
     border-radius: 10px;
     background: var(--primary);
-    color: #fff;
+    color: #000000;
     font-size: 1.4rem;
     line-height: 1;
     cursor: pointer;

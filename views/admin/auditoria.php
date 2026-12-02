@@ -18,8 +18,10 @@ $etiquetaOp = ['INSERT' => 'Creación', 'UPDATE' => 'Modificación', 'DELETE' =>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/styles_adm.css">
+    <link rel="stylesheet" href="../assets/css/tema_cns.css">
+    <link rel="icon" type="image/png" href="../assets/img/logo_cns.png">
 </head>
-<body>
+<body class="panel-admin">
 <div class="d-flex">
     <?php include __DIR__ . '/includes/sidebar.php'; ?>
 

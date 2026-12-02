@@ -1,7 +1,7 @@
 <?php
 $nombre        = $_SESSION['nombre'] ?? 'Doctor';
 $apellido      = $_SESSION['apellido'] ?? '';
-$fotoSidebar   = $foto ?? 'https://cdn-icons-png.flaticon.com/512/3774/3774299.png';
+$fotoSidebar   = $foto ?? '../assets/img/logo_cns.png';
 $especialidad  = $medico['especialidad'] ?? 'Médico';
 $horario       = $medico['horario'] ?? '';
 $accionActual  = $_GET['action'] ?? 'index';
@@ -26,6 +26,7 @@ $activo = function (array $acciones) use ($accionActual): string {
 
 <nav class="sidebar d-flex flex-column" id="sidebar">
 
+    <div class="px-3 pt-3"><a class="sb-brand" href="index.php?controller=medico&action=index"><img src="../assets/img/logo_cns.png" alt="Logo CNS"><span><b>SMARTCARE CNS</b><small>Caja Nacional de Salud</small></span></a></div>
     <div class="perfil text-center p-3">
 
         <div class="foto-container">

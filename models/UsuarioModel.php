@@ -261,6 +261,14 @@ class UsuarioModel {
         return $stmt->execute();
     }
 
+    /** Actualiza la ocupación del paciente (se crea en el catálogo si no existe). */
+    public static function actualizarOcupacionPaciente($usuarioId, $ocupacion): bool {
+        $conexion    = conexion::conectar();
+        $ocupacionId = self::idOcupacion($conexion, $ocupacion);
+        $stmt = $conexion->prepare("UPDATE paciente SET ocupacion_id = :oc WHERE usuario_id = :id");
+        return $stmt->execute([':oc' => $ocupacionId, ':id' => (int)$usuarioId]);
+    }
+
     /** Activa/desactiva una cuenta con el procedimiento almacenado sp_cambiar_estado_usuario. */
     public static function cambiarEstado($id, $estado) {
         $conexion = conexion::conectar();

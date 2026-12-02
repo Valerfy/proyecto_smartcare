@@ -206,6 +206,7 @@ CREATE TABLE `historial` (
   `cita_id` int(10) UNSIGNED NOT NULL,
   `diagnostico` text DEFAULT NULL,
   `observacion` text DEFAULT NULL,
+  `receta_texto` text DEFAULT NULL,
   `presion_sistolica` smallint(5) UNSIGNED DEFAULT NULL,
   `presion_diastolica` smallint(5) UNSIGNED DEFAULT NULL,
   `peso` decimal(5,2) DEFAULT NULL,
@@ -2209,23 +2210,23 @@ CREATE TRIGGER trg_historial_aud_insert AFTER INSERT ON historial FOR EACH ROW
 BEGIN
     CALL sp_registrar_auditoria('historial', 'INSERT', NEW.id, NULL,
         JSON_OBJECT('id', NEW.id, 'cita_id', NEW.cita_id, 'diagnostico', NEW.diagnostico,
-                    'observacion', NEW.observacion, 'presion_sistolica', NEW.presion_sistolica, 'presion_diastolica', NEW.presion_diastolica,
+                    'observacion', NEW.observacion, 'receta_texto', NEW.receta_texto, 'presion_sistolica', NEW.presion_sistolica, 'presion_diastolica', NEW.presion_diastolica,
                     'peso', NEW.peso, 'talla', NEW.talla));
 END$$
 
 CREATE TRIGGER trg_historial_aud_update AFTER UPDATE ON historial FOR EACH ROW
 BEGIN
     IF NOT (OLD.cita_id <=> NEW.cita_id AND OLD.diagnostico <=> NEW.diagnostico
-            AND OLD.observacion <=> NEW.observacion
+            AND OLD.observacion <=> NEW.observacion AND OLD.receta_texto <=> NEW.receta_texto
             AND OLD.presion_sistolica <=> NEW.presion_sistolica
             AND OLD.presion_diastolica <=> NEW.presion_diastolica
             AND OLD.peso <=> NEW.peso AND OLD.talla <=> NEW.talla) THEN
         CALL sp_registrar_auditoria('historial', 'UPDATE', NEW.id,
             JSON_OBJECT('id', OLD.id, 'cita_id', OLD.cita_id, 'diagnostico', OLD.diagnostico,
-                        'observacion', OLD.observacion, 'presion_sistolica', OLD.presion_sistolica, 'presion_diastolica', OLD.presion_diastolica,
+                        'observacion', OLD.observacion, 'receta_texto', OLD.receta_texto, 'presion_sistolica', OLD.presion_sistolica, 'presion_diastolica', OLD.presion_diastolica,
                         'peso', OLD.peso, 'talla', OLD.talla),
             JSON_OBJECT('id', NEW.id, 'cita_id', NEW.cita_id, 'diagnostico', NEW.diagnostico,
-                        'observacion', NEW.observacion, 'presion_sistolica', NEW.presion_sistolica, 'presion_diastolica', NEW.presion_diastolica,
+                        'observacion', NEW.observacion, 'receta_texto', NEW.receta_texto, 'presion_sistolica', NEW.presion_sistolica, 'presion_diastolica', NEW.presion_diastolica,
                         'peso', NEW.peso, 'talla', NEW.talla));
     END IF;
 END$$
@@ -2234,7 +2235,7 @@ CREATE TRIGGER trg_historial_aud_delete AFTER DELETE ON historial FOR EACH ROW
 BEGIN
     CALL sp_registrar_auditoria('historial', 'DELETE', OLD.id,
         JSON_OBJECT('id', OLD.id, 'cita_id', OLD.cita_id, 'diagnostico', OLD.diagnostico,
-                    'observacion', OLD.observacion, 'presion_sistolica', OLD.presion_sistolica, 'presion_diastolica', OLD.presion_diastolica,
+                    'observacion', OLD.observacion, 'receta_texto', OLD.receta_texto, 'presion_sistolica', OLD.presion_sistolica, 'presion_diastolica', OLD.presion_diastolica,
                     'peso', OLD.peso, 'talla', OLD.talla),
         NULL);
 END$$
@@ -2344,3 +2345,82 @@ SELECT
   (SELECT COUNT(*) FROM information_schema.ROUTINES  WHERE ROUTINE_SCHEMA='cns_sistema_v2' AND ROUTINE_TYPE='PROCEDURE') AS procedimientos,
   (SELECT COUNT(*) FROM information_schema.TRIGGERS  WHERE TRIGGER_SCHEMA='cns_sistema_v2') AS triggers,
   (SELECT COUNT(*) FROM information_schema.COLUMNS   WHERE TABLE_SCHEMA='cns_sistema_v2' AND TABLE_NAME='usuario' AND COLUMN_NAME IN ('ap_paterno','ap_materno')) AS cols_apellidos;
+
+
+-- =====================================================================
+--  TABLAS QUE USA LA APLICACIÓN Y FALTABAN EN LA INSTALACIÓN
+--  (tratamientos, reasignación de citas, solicitudes de horario)
+-- =====================================================================
+SET NAMES utf8mb4;
+USE `cns_sistema_v2`;
+
+CREATE TABLE IF NOT EXISTS `tratamiento` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `paciente_id` INT UNSIGNED NOT NULL,
+  `medico_id`   INT UNSIGNED NOT NULL,
+  `cita_id`     INT UNSIGNED NULL,
+  `descripcion` VARCHAR(300) NOT NULL,
+  `fecha_inicio` DATE NOT NULL,
+  `fecha_fin_prevista` DATE NULL,
+  `proximo_control` DATE NULL,
+  `estado` ENUM('activo','completado','suspendido') NOT NULL DEFAULT 'activo',
+  `motivo_cierre` VARCHAR(255) NULL,
+  `creado_en` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY `idx_trat_paciente` (`paciente_id`, `estado`),
+  KEY `idx_trat_medico` (`medico_id`),
+  FOREIGN KEY (`paciente_id`) REFERENCES `usuario`(`id`),
+  FOREIGN KEY (`medico_id`)   REFERENCES `usuario`(`id`),
+  CHECK (`fecha_fin_prevista` IS NULL OR `fecha_fin_prevista` >= `fecha_inicio`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `seguimiento_tratamiento` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `tratamiento_id` INT UNSIGNED NOT NULL,
+  `medico_id` INT UNSIGNED NOT NULL,
+  `evolucion` ENUM('mejora','estable','empeora') NOT NULL,
+  `nota` TEXT NOT NULL,
+  `creado_en` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`tratamiento_id`) REFERENCES `tratamiento`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`medico_id`) REFERENCES `usuario`(`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `estado_cita` (`nombre`)
+SELECT 'pendiente_aceptacion' FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `estado_cita` WHERE `nombre` = 'pendiente_aceptacion');
+
+ALTER TABLE `cita`
+  ADD COLUMN IF NOT EXISTS `medico_anterior_id` INT UNSIGNED NULL AFTER `medico_id`,
+  ADD COLUMN IF NOT EXISTS `estado_anterior_id` TINYINT UNSIGNED NULL AFTER `medico_anterior_id`;
+
+CREATE TABLE IF NOT EXISTS `notificacion_admin` (
+  `id`        INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `cita_id`   INT UNSIGNED NULL,
+  `tipo`      VARCHAR(20)  NOT NULL DEFAULT 'info',
+  `titulo`    VARCHAR(150) NOT NULL,
+  `mensaje`   TEXT NULL,
+  `leida`     TINYINT(1)   NOT NULL DEFAULT 0,
+  `creado_en` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY `idx_notif_admin_leida` (`leida`, `creado_en`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `solicitud_horario` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `medico_id` INT UNSIGNED NOT NULL,
+  `tipo` ENUM('cambio_horario','ausencia') NOT NULL,
+  `fecha_inicio` DATE NOT NULL,
+  `fecha_fin` DATE NOT NULL,
+  `dia_semana` TINYINT UNSIGNED NULL,
+  `hora_inicio` TIME NULL,
+  `hora_fin` TIME NULL,
+  `categoria` VARCHAR(20) NOT NULL,
+  `detalle` VARCHAR(255) NULL,
+  `urgente` TINYINT(1) NOT NULL DEFAULT 0,
+  `estado` ENUM('pendiente','aprobada','rechazada','cancelada') NOT NULL DEFAULT 'pendiente',
+  `respuesta` VARCHAR(255) NULL,
+  `revisado_por` INT UNSIGNED NULL,
+  `revisado_en` DATETIME NULL,
+  `creado_en` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY `idx_sol_medico` (`medico_id`, `estado`),
+  KEY `idx_sol_estado` (`estado`, `creado_en`),
+  CONSTRAINT `fk_sol_medico` FOREIGN KEY (`medico_id`) REFERENCES `medico`(`usuario_id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

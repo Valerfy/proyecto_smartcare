@@ -17,6 +17,8 @@ class AdminController {
         $seccion = 'usuarios';
 
         $mensaje      = '';
+        $errores      = [];   // error por campo: se muestra bajo cada input, igual que en el login
+        $old          = [];   // lo que escribió el administrador, para no borrarle el formulario
         $editarUsuario = null;
         $editarMedico  = null;
 
@@ -37,8 +39,8 @@ class AdminController {
         }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $mensaje = $this->procesarFormulario();
-            if (!$mensaje || strpos($mensaje, 'correctamente') !== false) {
+            [$mensaje, $errores, $old] = $this->procesarFormulario();
+            if (!$errores && (!$mensaje || strpos($mensaje, 'correctamente') !== false)) {
                 header('Location: index.php?controller=admin&action=index&msg=' . urlencode($mensaje));
                 exit();
             }
@@ -247,7 +249,7 @@ public function resolverSolicitud() {
         $archivoFoto = basename((string)($userData['foto'] ?? ''));
         $fotoActual  = ($archivoFoto !== '' && is_file(__DIR__ . '/../assets/img/' . $archivoFoto))
             ? rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/\\') . '/assets/img/' . rawurlencode($archivoFoto)
-            : 'https://i.pravatar.cc/100';
+            : '../assets/img/logo_cns.png';
         return [$userData, $fotoActual];
     }
 
@@ -264,56 +266,66 @@ public function resolverSolicitud() {
         return ($dt && $dt->format('Y-m-d') === $v) ? $v : '';
     }
 
-    private function procesarFormulario(): string {
+    /**
+     * Valida y guarda el formulario de usuarios.
+     * Devuelve [mensaje general, errores por campo, valores escritos]: si algo falla, la vista
+     * vuelve a pintar el formulario con lo que el administrador escribió y cada error bajo su campo.
+     */
+    private function procesarFormulario(): array {
         $id             = isset($_POST['id']) ? (int)$_POST['id'] : null;
         $nombre         = trim($_POST['nombre']    ?? '');
         $ap_paterno     = preg_replace('/\s+/', ' ', trim($_POST['ap_paterno'] ?? ''));
         $ap_materno     = preg_replace('/\s+/', ' ', trim($_POST['ap_materno'] ?? ''));
-        $ci             = trim($_POST['ci']        ?? '');
+        $ci             = strtoupper(trim($_POST['ci'] ?? ''));
         $correo         = trim($_POST['correo']    ?? '');
         $rol            = $_POST['rol']            ?? 'paciente';
         $matricula      = trim($_POST['matricula'] ?? '');
         $especialidadId = !empty($_POST['especialidad']) ? (int)$_POST['especialidad'] : null;
+        $clave          = trim($_POST['clave']     ?? '');
 
-        if ($rol === 'medico' && !$especialidadId) {
-            return 'Error: Seleccione una especialidad para el médico.';
-        }
+        // Lo que se vuelve a mostrar en el formulario si hay errores (la contraseña nunca se devuelve)
+        $old = [
+            'nombre' => $nombre, 'ap_paterno' => $ap_paterno, 'ap_materno' => $ap_materno,
+            'ci' => $ci, 'matricula' => $matricula, 'correo' => $correo, 'rol' => $rol,
+            'especialidad' => $especialidadId ? (string)$especialidadId : '',
+        ];
 
-        $ci = strtoupper($ci);
         $errores = array_filter([
-            Validador::nombre($nombre, 'Nombre'),
-            Validador::nombre($ap_paterno, 'Apellido paterno'),
-            Validador::apellidoOpcional($ap_materno, 'Apellido materno'),
-            Validador::ci($ci),
-            (mb_strlen($correo) > 120 || !filter_var($correo, FILTER_VALIDATE_EMAIL)) ? 'Correo electrónico inválido.' : null,
-            Validador::matricula($matricula, $rol === 'medico'),
+            'nombre'     => Validador::nombre($nombre, 'Nombre'),
+            'ap_paterno' => Validador::nombre($ap_paterno, 'Apellido paterno'),
+            'ap_materno' => Validador::apellidoOpcional($ap_materno, 'Apellido materno'),
+            'ci'         => Validador::ci($ci),
+            'correo'     => (mb_strlen($correo) > 120 || !filter_var($correo, FILTER_VALIDATE_EMAIL)) ? 'Correo electrónico inválido.' : null,
+            'matricula'  => Validador::matricula($matricula, $rol === 'medico'),
         ]);
+        if ($rol === 'medico' && !$especialidadId) {
+            $errores['especialidad'] = 'Selecciona una especialidad para el médico.';
+        }
+        if (!$id && $clave !== '' && ($ec = UsuarioModel::validarClaveNueva($clave, $clave))) {
+            $errores['clave'] = $ec['clave'] ?? 'Contraseña inválida.';
+        }
         if ($errores) {
-            return 'Error: ' . implode(' ', $errores);
+            return ['', $errores, $old];
         }
 
         if ($id) {
             try {
                 UsuarioModel::actualizar($id, $nombre, $ap_paterno, $ap_materno, $ci, $correo, $rol, $matricula,
                                          null, null, $especialidadId);
-                return 'Usuario actualizado correctamente.';
+                return ['Usuario actualizado correctamente.', [], []];
             } catch (PDOException $e) {
-                return $this->mensajeErrorBD($e, 'actualizar');
+                return $this->falloBD($e, 'actualizar', $old);
             } catch (InvalidArgumentException $e) {
-                return 'Error: ' . $e->getMessage();
+                return ['Error: ' . $e->getMessage(), [], $old];
             }
         }
 
-        $clave     = trim($_POST['clave']     ?? '');
         $telefono  = trim($_POST['telefono']  ?? '');
         $direccion = trim($_POST['direccion'] ?? '');
         $ocupacion = trim($_POST['ocupacion'] ?? '');
         $fecha_nac = $_POST['fecha_nac']      ?? date('Y-m-d');
 
         $claveTexto = $clave ?: 'smartcare123';
-        if ($clave !== '' && ($ec = UsuarioModel::validarClaveNueva($clave, $clave))) {
-            return 'Error: ' . ($ec['clave'] ?? 'Contraseña inválida.');
-        }
 
         try {
             UsuarioModel::registrar(
@@ -321,32 +333,39 @@ public function resolverSolicitud() {
                 $claveTexto, $fecha_nac, $direccion, $matricula,
                 $ocupacion, null, $rol, $especialidadId
             );
-            return 'Usuario creado correctamente.';
+            return ['Usuario creado correctamente.', [], []];
         } catch (PDOException $e) {
-            return $this->mensajeErrorBD($e, 'crear');
+            return $this->falloBD($e, 'crear', $old);
         } catch (InvalidArgumentException $e) {
-            return 'Error: ' . $e->getMessage();
+            return ['Error: ' . $e->getMessage(), [], $old];
         }
     }
 
-    private function mensajeErrorBD(PDOException $e, string $accion): string {
+    /** Error de la base de datos: si es de un campo (CI, correo, matrícula) va bajo ese campo; si no, como aviso general. */
+    private function falloBD(PDOException $e, string $accion, array $old): array {
+        [$campo, $texto] = $this->errorBD($e, $accion);
+        return $campo ? ['', [$campo => $texto], $old] : ['Error: ' . $texto, [], $old];
+    }
+
+    /** @return array{0:?string,1:string} [campo al que pertenece el error (o null), mensaje] */
+    private function errorBD(PDOException $e, string $accion): array {
         if ($e->getCode() === '23000') {
             $msg = $e->getMessage();
             if (strpos($msg, 'uq_usuario_ci') !== false) {
-                return 'Error: El CI ingresado ya está registrado.';
+                return ['ci', 'El CI ingresado ya está registrado.'];
             }
             if (strpos($msg, 'uq_usuario_correo') !== false) {
-                return 'Error: El correo ingresado ya está registrado.';
+                return ['correo', 'El correo ingresado ya está registrado.'];
             }
             if (strpos($msg, 'uq_medico_matricula') !== false) {
-                return 'Error: La matrícula ingresada ya está registrada.';
+                return ['matricula', 'La matrícula ingresada ya está registrada.'];
             }
             if (stripos($msg, 'foreign key') !== false) {
-                return 'Error: No se puede cambiar el rol de un usuario que ya tiene citas o historial.';
+                return [null, 'No se puede cambiar el rol de un usuario que ya tiene citas o historial.'];
             }
-            return 'Error: Ya existe un usuario con esos datos.';
+            return [null, 'Ya existe un usuario con esos datos.'];
         }
-        return 'Error inesperado al ' . $accion . ' el usuario.';
+        return [null, 'Error inesperado al ' . $accion . ' el usuario.'];
     }
 
     private function requireAuth(): void {

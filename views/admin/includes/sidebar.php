@@ -22,10 +22,7 @@ $enlaces = [
 ];
 ?>
 <div class="sidebar p-4">
-    <div class="d-flex align-items-center gap-3 mb-5">
-        <span class="fs-2">⚛️</span>
-        <h4 class="mb-0 fw-bold">SMARTCARE CNS</h4>
-    </div>
+    <a class="sb-brand" href="index.php?controller=admin&action=index"><img src="../assets/img/logo_cns.png" alt="Logo CNS"><span><b>SMARTCARE CNS</b><small>Caja Nacional de Salud</small></span></a>
     <div class="text-center mb-5">
         <img src="<?= htmlspecialchars($fotoActual) ?>"
              class="rounded-circle border border-light shadow-sm mb-3" width="90">

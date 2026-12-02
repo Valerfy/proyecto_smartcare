@@ -9,11 +9,13 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Recepción - Helper</title>
     <link rel="stylesheet" href="../assets/css/styles_helper.css">
+    <link rel="stylesheet" href="../assets/css/tema_cns.css">
+    <link rel="icon" type="image/png" href="../assets/img/logo_cns.png">
 </head>
-<body>
+<body class="rol-recepcion">
 
 <div class="header">
-    <h1>Recepción</h1>
+    <a class="sb-brand" href="index.php?controller=helper&action=index" style="background:none!important"><img src="../assets/img/logo_cns.png" alt="Logo CNS"><span><b>SMARTCARE CNS</b><small>Recepción</small></span></a>
     <div>Bienvenido, <strong><?= htmlspecialchars($userData['nombre'] ?? 'Helper') ?></strong></div>
     <a href="index.php?controller=auth&action=logout" style="color:var(--danger); text-decoration:none; font-weight:500;">Cerrar Sesión</a>
 </div>
@@ -69,45 +71,345 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
 </div>
 
     <?php if ($tab === 'agendar'): ?>
+    <?php
+        /*
+         * $horariosMedicos lo debe enviar el controlador:
+         *   [ medico_id => [ ['dia_semana' => 1, 'hora_inicio' => '08:00:00', 'hora_fin' => '12:00:00'], ... ], ... ]
+         * dia_semana acepta 1=Lunes ... 7=Domingo (o 0=Domingo), o el nombre del día en español.
+         * Si el controlador todavía no lo envía, el formulario usa la lista fija $horarios.
+         */
+        $hmJson = isset($horariosMedicos)
+            ? json_encode((object)$horariosMedicos, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)
+            : 'null';
+        $defJson = json_encode(array_map(function ($h) { return substr($h, 0, 5); }, $horarios), JSON_HEX_TAG);
+    ?>
+    <style>
+        .cita-paso{grid-column:1 / -1}
+        .cita-paso[hidden]{display:none!important}
+        #paso-cita{display:grid;gap:20px}
+        .tipo-opciones{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+        .tipo-card{position:relative;display:block;background:#f8fafc;border:1.5px solid var(--line,#e2e8f0);border-radius:16px;padding:20px;cursor:pointer;transition:border-color .15s,background .15s}
+        .tipo-card:hover{border-color:var(--a3,#2563eb)}
+        .tipo-card:focus-within{outline:3px solid var(--tint-b,#bfdbfe);outline-offset:2px}
+        .tipo-card.activo{border-color:var(--a3,#2563eb);background:var(--tint,#eff6ff)}
+        .tipo-card strong{display:block;font-size:17px;color:var(--navy,#102848);margin-bottom:4px}
+        .tipo-card span{font-size:13px;color:var(--mut,#64748b)}
+        .tipo-radio{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;margin:0!important;padding:0!important;pointer-events:none}
+        .cita-panel{background:#f8fafc;border:1.5px solid var(--line,#e2e8f0);border-radius:16px;padding:18px}
+        .cita-panel h3{margin:0 0 4px;font-size:16px;color:var(--navy,#102848)}
+        .cita-panel .sub{margin:0 0 12px;font-size:13px;color:var(--mut,#64748b)}
+        .cita-panel .campos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+        .cita-panel .campos .ancho{grid-column:1 / -1}
+        .cita-panel .lbl{display:block;margin-bottom:4px;font-size:13px;color:var(--mut,#64748b)}
+        .busq-fila{display:flex;gap:8px}
+        .busq-fila input{flex:1;min-width:0}
+        .busq-fila button{flex:none;font-size:14px;padding:0 22px;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+        #horario-lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+        .hz-dia{background:#fff;border:1.5px solid var(--line,#e2e8f0);border-radius:12px;padding:10px 12px}
+        .hz-dia b{display:block;color:var(--navy,#102848);margin-bottom:2px}
+        .hz-dia span{font-size:13px;color:var(--mut,#64748b)}
+        .hz-dia.sel{border-color:var(--a3,#2563eb);background:var(--tint,#eff6ff)}
+        .hz-vacio{margin:0;color:#b91c1c;font-weight:600}
+        #aviso-fecha{min-height:1.2em}
+        #aviso-fecha.err{color:#b91c1c;font-weight:600}
+        @media (max-width:820px){.tipo-opciones{grid-template-columns:1fr}.cita-panel .campos{grid-template-columns:1fr}}
+    </style>
     <div class="card">
         <h2>Agendar Nueva Cita</h2>
-        <form method="POST" action="index.php?controller=helper&action=index&tab=agendar" class="form-grid">
-            <select name="paciente">
-                <option value="">Seleccionar paciente registrado</option>
-                <?php foreach ($pacientes as $p): ?>
-                    <option value="<?= $p['id'] ?>">
-                        <?= htmlspecialchars($p['nombre'] . ' ' . $p['apellido']) ?>
-                        <?= $p['ci'] ? '(CI: ' . $p['ci'] . ')' : '' ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-            <div style="grid-column: 1 / -1; padding: 15px; background: #f8f9fa; border-radius: 8px;">
-                <p><strong>O crear paciente nuevo:</strong></p>
-                <input type="text" name="nombre_nuevo"   placeholder="Nombre" maxlength="40" pattern="[A-Za-zÀ-ÿÑñ]+( [A-Za-zÀ-ÿÑñ]+)*" title="Solo letras y espacios">
-                <input type="text" name="ap_paterno_nuevo" placeholder="Apellido paterno" maxlength="40" pattern="[A-Za-zÀ-ÿÑñ]+( [A-Za-zÀ-ÿÑñ]+)*" title="Solo letras y espacios">
-                <input type="text" name="ap_materno_nuevo" placeholder="Apellido materno (opcional)" maxlength="40" pattern="[A-Za-zÀ-ÿÑñ]+( [A-Za-zÀ-ÿÑñ]+)*" title="Solo letras y espacios">
-                <input type="text" name="ci_nuevo"       placeholder="Carnet de Identidad (CI)" maxlength="13" pattern="\d{5,9}(-[0-9A-Za-z]{1,2})?" title="5 a 9 dígitos, complemento opcional: 1234567-1A">
+        <form method="POST" action="index.php?controller=helper&action=index&tab=agendar" class="form-grid" id="form-cita">
+
+            <!-- PASO 1: tipo de paciente -->
+            <div class="cita-paso" id="paso-tipo">
+                <div class="tipo-opciones" role="radiogroup" aria-label="Tipo de paciente">
+                    <label class="tipo-card">
+                        <input type="radio" name="tipo_paciente" value="nuevo" class="tipo-radio">
+                        <strong>Paciente nuevo</strong>
+                        <span>Es su primera vez: regístralo con sus datos.</span>
+                    </label>
+                    <label class="tipo-card">
+                        <input type="radio" name="tipo_paciente" value="antiguo" class="tipo-radio">
+                        <strong>Paciente antiguo</strong>
+                        <span>Ya está registrado: búscalo por CI o nombre.</span>
+                    </label>
+                </div>
             </div>
-            <select name="medico" required>
-                <option value="">Seleccionar Médico</option>
-                <?php foreach ($medicos as $med): ?>
-                    <option value="<?= $med['medico_id'] ?>">
-                        <?= htmlspecialchars($med['nombre'] . ' ' . $med['apellido']) ?>
-                    </option>
-                    
-                <?php endforeach; ?>
-            </select>
-            <input type="date" name="fecha" value="<?= date('Y-m-d') ?>" min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime('+' . CitaModel::DIAS_MAX_ANTICIPACION . ' days')) ?>" required>
-            <select name="hora" required>
-                <option value="">Seleccionar hora</option>
-                <?php foreach ($horarios as $h): ?>
-                    <option value="<?= $h ?>"><?= substr($h, 0, 5) ?></option>
-                <?php endforeach; ?>
-            </select>
-            <textarea name="motivo" rows="3" maxlength="255" placeholder="Motivo de la consulta (opcional)"></textarea>
-            <button type="submit" name="agendar" class="btn-success">Agendar Cita</button>
+
+            <!-- PASO 2a: paciente antiguo (lista de la BD, se filtra con cada número/letra) -->
+            <div class="cita-paso" id="paso-antiguo" hidden>
+                <div class="cita-panel" data-buscador data-tipo="paciente" data-plural="pacientes" data-requerido="1">
+                    <h3>Paciente antiguo</h3>
+                    <p class="sub">Busca por carnet (CI), nombre o apellido y haz clic en el paciente.</p>
+                    <input type="hidden" name="paciente" class="bq-hid" value="">
+                    <div class="busq-fila bq-fila">
+                        <input type="text" class="bq-input" autocomplete="off" inputmode="search" placeholder="Ej: 6743017 o Álvarez">
+                        <button type="button" class="bq-btn btn-success">&#128269; Buscar</button>
+                    </div>
+                    <div class="bq-elegido" style="display:none;padding:10px 14px;border-radius:12px;background:var(--tint);color:var(--a3);
+                         font-weight:600;align-items:center;justify-content:space-between;gap:10px;">
+                        <span class="bq-elegido-txt"></span>
+                        <button type="button" class="bq-quitar" style="border:0;background:transparent;color:var(--a3);font-weight:700;cursor:pointer;font-size:14px;">Cambiar &#10005;</button>
+                    </div>
+                    <div class="bq-panel">
+                        <small class="bq-ayuda" style="display:block;margin:8px 0;color:var(--mut);"><?= count($pacientes ?? []) ?> pacientes registrados.</small>
+                        <ul class="bq-lista" role="listbox" style="margin:0;padding:4px;list-style:none;max-height:250px;overflow-y:auto;background:#fff;border:1.5px solid var(--line);border-radius:12px;">
+                            <?php foreach (($pacientes ?? []) as $p):
+                                $pNom = trim(($p['nombre'] ?? '') . ' ' . ($p['apellido'] ?? ''));
+                                $pCi  = trim((string)($p['ci'] ?? '')); ?>
+                            <li role="option" class="bq-item" data-id="<?= (int)$p['id'] ?>"
+                                data-nombre="<?= htmlspecialchars($pNom) ?>" data-clave="<?= htmlspecialchars($pCi) ?>"
+                                data-extra="<?= $pCi !== '' ? 'CI: ' . htmlspecialchars($pCi) : 'sin CI' ?>"
+                                style="padding:9px 12px;border-radius:8px;cursor:pointer;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;">
+                                <span class="bq-n" style="font-weight:600;"><?= htmlspecialchars($pNom) ?></span>
+                                <span class="bq-c" style="color:var(--mut);"><?= $pCi !== '' ? 'CI: ' . htmlspecialchars($pCi) : 'sin CI' ?></span>
+                            </li>
+                            <?php endforeach; ?>
+                            <li class="bq-vacio" style="display:<?= empty($pacientes) ? 'block' : 'none' ?>;padding:10px 12px;color:var(--mut);">
+                                <?php if (empty($pacientes)): ?>
+                                    No hay pacientes activos registrados en la base de datos.
+                                <?php else: ?>
+                                    No hay un paciente registrado con &ldquo;<span class="bq-vacio-txt"></span>&rdquo;.
+                                    <a href="#" class="bq-usar-ci" style="font-weight:600;">Registrarlo como paciente nuevo</a>
+                                <?php endif; ?>
+                            </li>
+                        </ul>
+                    </div>
+                    <small class="bq-error" style="display:none;margin-top:8px;color:#b91c1c;font-weight:600;">Selecciona un paciente de la lista.</small>
+                </div>
+            </div>
+
+            <!-- PASO 2b: paciente nuevo -->
+            <div class="cita-paso" id="paso-nuevo" hidden>
+                <div class="cita-panel">
+                    <h3>Paciente nuevo</h3>
+                    <p class="sub">Completa sus datos para registrarlo junto con la cita.</p>
+                    <div class="campos">
+                        <input type="text" name="nombre_nuevo"     placeholder="Nombre" maxlength="40" pattern="[A-Za-zÀ-ÿÑñ]+( [A-Za-zÀ-ÿÑñ]+)*" title="Solo letras y espacios">
+                        <input type="text" name="ap_paterno_nuevo" placeholder="Apellido paterno" maxlength="40" pattern="[A-Za-zÀ-ÿÑñ]+( [A-Za-zÀ-ÿÑñ]+)*" title="Solo letras y espacios">
+                        <input type="text" class="ancho" name="ap_materno_nuevo" placeholder="Apellido materno (opcional)" maxlength="40" pattern="[A-Za-zÀ-ÿÑñ]+( [A-Za-zÀ-ÿÑñ]+)*" title="Solo letras y espacios">
+                        <input type="text" class="ancho" name="ci_nuevo" placeholder="Carnet de Identidad (CI)" maxlength="13" pattern="\d{5,9}(-[0-9A-Za-z]{1,2})?" title="5 a 9 dígitos, complemento opcional: 1234567-1A">
+                    </div>
+                </div>
+            </div>
+
+            <!-- PASO 3: médico, horario real, fecha y hora -->
+            <div class="cita-paso" id="paso-cita" hidden>
+                <!-- Médico: lista filtrable (por nombre, apellido o especialidad) -->
+                <div class="cita-panel" data-buscador data-tipo="medico" data-plural="médicos" data-requerido="1">
+                    <h3>Médico</h3>
+                    <p class="sub">Busca por nombre, apellido o especialidad y haz clic en el médico.</p>
+                    <input type="hidden" name="medico" class="bq-hid" value="">
+                    <div class="busq-fila bq-fila">
+                        <input type="text" class="bq-input" autocomplete="off" inputmode="search" placeholder="Ej: Cardiología o Vargas">
+                        <button type="button" class="bq-btn btn-success">&#128269; Buscar</button>
+                    </div>
+                    <div class="bq-elegido" style="display:none;padding:10px 14px;border-radius:12px;background:var(--tint);color:var(--a3);
+                         font-weight:600;align-items:center;justify-content:space-between;gap:10px;">
+                        <span class="bq-elegido-txt"></span>
+                        <button type="button" class="bq-quitar" style="border:0;background:transparent;color:var(--a3);font-weight:700;cursor:pointer;font-size:14px;">Cambiar &#10005;</button>
+                    </div>
+                    <div class="bq-panel">
+                        <small class="bq-ayuda" style="display:block;margin:8px 0;color:var(--mut);"><?= count($medicos ?? []) ?> médicos disponibles.</small>
+                        <ul class="bq-lista" role="listbox" style="margin:0;padding:4px;list-style:none;max-height:230px;overflow-y:auto;background:#fff;border:1.5px solid var(--line);border-radius:12px;">
+                            <?php foreach (($medicos ?? []) as $med):
+                                $mNom = trim(($med['nombre'] ?? '') . ' ' . ($med['apellido'] ?? ''));
+                                $mEsp = trim((string)($med['especialidad'] ?? '')) ?: 'Sin especialidad'; ?>
+                            <li role="option" class="bq-item" data-id="<?= (int)$med['medico_id'] ?>"
+                                data-nombre="<?= htmlspecialchars($mNom) ?>" data-clave="<?= htmlspecialchars($mEsp) ?>"
+                                data-extra="<?= htmlspecialchars($mEsp) ?>"
+                                style="padding:9px 12px;border-radius:8px;cursor:pointer;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;">
+                                <span class="bq-n" style="font-weight:600;">Dr(a). <?= htmlspecialchars($mNom) ?></span>
+                                <span class="bq-c" style="color:var(--mut);"><?= htmlspecialchars($mEsp) ?></span>
+                            </li>
+                            <?php endforeach; ?>
+                            <li class="bq-vacio" style="display:<?= empty($medicos) ? 'block' : 'none' ?>;padding:10px 12px;color:var(--mut);">
+                                <?php if (empty($medicos)): ?>
+                                    No hay médicos activos registrados.
+                                <?php else: ?>
+                                    No hay un médico que coincida con &ldquo;<span class="bq-vacio-txt"></span>&rdquo;.
+                                <?php endif; ?>
+                            </li>
+                        </ul>
+                    </div>
+                    <small class="bq-error" style="display:none;margin-top:8px;color:#b91c1c;font-weight:600;">Selecciona un médico de la lista.</small>
+                </div>
+
+                <!-- Horario real de atención del médico elegido -->
+                <div class="cita-panel" id="panel-horario" hidden>
+                    <h3>Horario de atención</h3>
+                    <p class="sub">Días y horas en que atiende el médico elegido.</p>
+                    <div id="horario-lista"></div>
+                </div>
+
+                <div class="cita-panel">
+                    <h3>Fecha y hora</h3>
+                    <p class="sub" id="aviso-fecha">Elige un médico para ver cuándo atiende.</p>
+                    <div class="campos">
+                        <div>
+                            <label class="lbl" for="cita-fecha">Fecha</label>
+                            <input type="date" id="cita-fecha" name="fecha" value="<?= date('Y-m-d') ?>" min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime('+' . CitaModel::DIAS_MAX_ANTICIPACION . ' days')) ?>">
+                        </div>
+                        <div>
+                            <label class="lbl" for="cita-hora">Hora</label>
+                            <select id="cita-hora" name="hora">
+                                <option value="">Elige primero un médico</option>
+                            </select>
+                        </div>
+                        <textarea class="ancho" name="motivo" rows="3" maxlength="255" placeholder="Motivo de la consulta (opcional)"></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" name="agendar" class="btn-success">Agendar Cita</button>
+            </div>
         </form>
     </div>
+
+    <script>
+    (function () {
+        const form = document.getElementById('form-cita');
+        if (!form) return;
+
+        // Datos del controlador. HM = null significa que aún no envía los horarios por médico.
+        const HM = <?= $hmJson ?>;
+        const DEFECTO = <?= $defJson ?>;
+        const PASO = 30; // minutos por cita
+
+        const DIAS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+        const ABREV = { lun: 1, mar: 2, mie: 3, jue: 4, vie: 5, sab: 6, dom: 7 };
+        const $ = s => form.querySelector(s);
+        const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
+        const norm = t => (t || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const aMin = t => { const p = String(t).split(':'); return (+p[0]) * 60 + (+p[1] || 0); };
+        const aHora = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+        const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const diaNum = d => /^\d+$/.test(String(d)) ? (+d === 0 ? 7 : +d) : (ABREV[norm(d).slice(0, 3)] || 0);
+        const rango = l => l.map(x => aHora(x[0]) + ' – ' + aHora(x[1])).join(' · ');
+
+        // Bloques de atención del médico: { 1: [[480,720],[840,1020]], 3: [...] }
+        function bloques(id) {
+            const out = {};
+            ((HM && HM[id]) || []).forEach(r => {
+                const n = diaNum(r.dia_semana), a = aMin(r.hora_inicio), b = aMin(r.hora_fin);
+                if (n >= 1 && n <= 7 && b > a) (out[n] = out[n] || []).push([a, b]);
+            });
+            Object.keys(out).forEach(k => out[k].sort((x, y) => x[0] - y[0]));
+            return out;
+        }
+
+        // Horas disponibles de un médico en una fecha (o el motivo por el que no hay)
+        function slotsDe(id, f) {
+            const dow = new Date(f + 'T00:00:00').getDay() || 7;
+            let slots = [];
+            if (HM === null) {
+                slots = DEFECTO.map(aMin);
+            } else {
+                const b = bloques(id), dias = Object.keys(b);
+                if (!dias.length) return { slots: [], dow, msg: 'Este médico no tiene horarios registrados.' };
+                if (!b[dow]) return { slots: [], dow, msg: 'No atiende ese día. Elige uno de estos: ' + dias.map(n => DIAS[n].toLowerCase()).join(', ') + '.' };
+                b[dow].forEach(z => { for (let m = z[0]; m + PASO <= z[1]; m += PASO) slots.push(m); });
+            }
+            if (f === ymd(new Date())) {
+                const n = new Date(), ahora = n.getHours() * 60 + n.getMinutes();
+                slots = slots.filter(m => m > ahora);
+            }
+            slots = Array.from(new Set(slots)).sort((x, y) => x - y);
+            return { slots, dow, msg: slots.length ? '' : 'Ya no quedan horarios disponibles en esa fecha.' };
+        }
+
+        const pAnt = $('#paso-antiguo'), pNuevo = $('#paso-nuevo'), pCita = $('#paso-cita');
+        const radios = Array.from(form.querySelectorAll('input[name="tipo_paciente"]'));
+        const medico = $('[data-tipo="medico"]'), medicoId = medico.querySelector('.bq-hid');
+        const fecha = form.elements.fecha, hora = form.elements.hora;
+        const aviso = $('#aviso-fecha'), panelH = $('#panel-horario'), listaH = $('#horario-lista');
+        const camposNuevo = ['nombre_nuevo', 'ap_paterno_nuevo', 'ci_nuevo'].map(n => form.elements[n]);
+
+        function pintarHorario(id) {
+            listaH.textContent = '';
+            panelH.hidden = !id || HM === null;
+            if (panelH.hidden) return;
+            const b = bloques(id), dias = Object.keys(b);
+            if (!dias.length) { listaH.append(el('p', 'hz-vacio', 'Este médico no tiene horarios registrados.')); return; }
+            dias.forEach(n => {
+                const c = el('div', 'hz-dia'); c.dataset.dia = n;
+                c.append(el('b', '', DIAS[n]), el('span', '', rango(b[n])));
+                listaH.append(c);
+            });
+        }
+
+        function actualizarHoras() {
+            const previa = hora.value;
+            const opt = (v, t) => { const o = el('option', '', t); o.value = v; return o; };
+            hora.textContent = '';
+            fecha.setCustomValidity('');
+            aviso.classList.remove('err');
+            listaH.querySelectorAll('.hz-dia').forEach(c => c.classList.remove('sel'));
+            if (!medicoId.value) { hora.append(opt('', 'Elige primero un médico')); aviso.textContent = 'Elige un médico para ver cuándo atiende.'; return; }
+            if (!fecha.value)    { hora.append(opt('', 'Elige una fecha')); aviso.textContent = ''; return; }
+            const r = slotsDe(medicoId.value, fecha.value);
+            const sel = listaH.querySelector('.hz-dia[data-dia="' + r.dow + '"]');
+            if (sel) sel.classList.add('sel');
+            if (r.msg) {
+                fecha.setCustomValidity(r.msg);
+                hora.append(opt('', 'Sin horarios'));
+                aviso.textContent = r.msg; aviso.classList.add('err');
+                return;
+            }
+            aviso.textContent = 'Elige la hora de la cita.';
+            hora.append(opt('', 'Seleccionar hora'));
+            r.slots.forEach(m => hora.append(opt(aHora(m) + ':00', aHora(m))));
+            if (previa && Array.from(hora.options).some(o => o.value === previa)) hora.value = previa;
+        }
+
+        // Si la fecha actual no sirve para este médico, salta al próximo día en que atiende
+        function irAlProximoDia() {
+            if (!medicoId.value || !fecha.value) return;
+            if (!slotsDe(medicoId.value, fecha.value).msg) return;
+            const max = fecha.max ? new Date(fecha.max + 'T00:00:00') : null;
+            const d = new Date(fecha.value + 'T00:00:00');
+            for (let i = 0; i < 120; i++) {
+                d.setDate(d.getDate() + 1);
+                if (max && d > max) return;
+                if (!slotsDe(medicoId.value, ymd(d)).msg) { fecha.value = ymd(d); return; }
+            }
+        }
+
+        function setTipo(t, foco) {
+            const nuevo = t === 'nuevo';
+            radios.forEach(r => {
+                r.checked = (r.value === t);
+                r.closest('.tipo-card').classList.toggle('activo', r.checked);
+            });
+            if (nuevo) {
+                // Al pasar a "nuevo" se descarta el paciente que se había elegido en la lista
+                if (pAnt.querySelector('.bq-elegido').style.display !== 'none') pAnt.querySelector('.bq-quitar').click();
+            } else {
+                ['nombre_nuevo', 'ap_paterno_nuevo', 'ap_materno_nuevo', 'ci_nuevo'].forEach(n => { form.elements[n].value = ''; });
+            }
+            pNuevo.hidden = !nuevo;
+            pAnt.hidden = nuevo;
+            pCita.hidden = false;
+            camposNuevo.forEach(x => { x.required = nuevo; });
+            fecha.required = true; hora.required = true;
+            if (foco !== false) (nuevo ? form.elements.nombre_nuevo : pAnt.querySelector('.bq-input')).focus();
+        }
+        window.setTipoPaciente = setTipo;
+
+        radios.forEach(r => r.addEventListener('change', () => setTipo(r.value)));
+        medico.addEventListener('bq:cambio', () => { pintarHorario(medicoId.value); irAlProximoDia(); actualizarHoras(); });
+        fecha.addEventListener('input', actualizarHoras);
+        fecha.addEventListener('change', actualizarHoras);
+        form.addEventListener('submit', e => {
+            if (!radios.some(r => r.checked)) e.preventDefault();
+        });
+
+        window.addEventListener('pageshow', () => {
+            const ya = radios.find(r => r.checked);
+            if (ya) setTipo(ya.value, false);
+            pintarHorario(medicoId.value);
+            actualizarHoras();
+        });
+        actualizarHoras();
+    })();
+    </script>
     <?php endif; ?>
 
     <?php if ($cita_editar): ?>
@@ -404,6 +706,123 @@ function cambiarEstado(citaId, nuevoEstado, fecha) {
         location.reload();
     }
 }
+</script>
+<script>
+(function () {
+    const norm = t => (t || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const soloCI = t => norm(t).replace(/[^a-z0-9]/g, '');
+
+    function iniciar(raiz) {
+        const q = sel => raiz.querySelector(sel);
+        const inp = q('.bq-input'), btn = q('.bq-btn'), hid = q('.bq-hid'), fila = q('.bq-fila'),
+              elegido = q('.bq-elegido'), txt = q('.bq-elegido-txt'), quitar = q('.bq-quitar'),
+              panel = q('.bq-panel'), ayuda = q('.bq-ayuda'), lista = q('.bq-lista'),
+              vacio = q('.bq-vacio'), error = q('.bq-error');
+        const items = [...lista.querySelectorAll('.bq-item')];
+        const esPaciente = raiz.dataset.tipo === 'paciente', plural = raiz.dataset.plural || 'registros';
+        const TOTAL = items.length;
+        let activo = -1, visibles = [];
+        const avisar = () => raiz.dispatchEvent(new CustomEvent('bq:cambio', { detail: { id: hid.value } }));
+
+        function resaltar(el, texto, t) {
+            el.textContent = '';
+            const i = t ? norm(texto).indexOf(t) : -1;
+            if (i < 0) { el.textContent = texto; return; }
+            el.append(texto.slice(0, i));
+            const m = document.createElement('mark');
+            m.style.cssText = 'background:var(--tint-b);color:inherit;border-radius:4px;padding:0 1px;';
+            m.textContent = texto.slice(i, i + t.length);
+            el.append(m, texto.slice(i + t.length));
+        }
+        function filtrar() {
+            const t = norm(inp.value).trim(), tci = soloCI(inp.value);
+            const datos = items.map(li => ({ li, nombre: li.dataset.nombre, clave: li.dataset.clave, extra: li.dataset.extra }));
+            const ok = datos.filter(d => !t || norm(d.nombre).includes(t) || norm(d.clave).includes(t) ||
+                                         (esPaciente && tci && soloCI(d.clave).includes(tci)));
+            const empieza = d => esPaciente && tci ? soloCI(d.clave).startsWith(tci)
+                                                    : norm(d.nombre).split(' ').some(w => w.startsWith(t));
+            if (t) ok.sort((a, b) => (empieza(b) - empieza(a)) || a.nombre.localeCompare(b.nombre));
+            return { t, datos, ok };
+        }
+        function marcar(i) {
+            activo = i;
+            visibles.forEach((li, k) => li.style.background = (k === i) ? 'var(--tint)' : '');
+            if (visibles[i]) visibles[i].scrollIntoView({ block: 'nearest' });
+        }
+        function pintar() {
+            const { t, datos, ok } = filtrar();
+            const set = new Set(ok.map(d => d.li));
+            datos.forEach(d => { d.li.style.display = set.has(d.li) ? 'flex' : 'none'; });
+            ok.forEach(d => {
+                lista.insertBefore(d.li, vacio);
+                resaltar(d.li.querySelector('.bq-n'), (esPaciente ? '' : 'Dr(a). ') + d.nombre, esPaciente ? t : '');
+                resaltar(d.li.querySelector('.bq-c'), d.extra, t);
+            });
+            visibles = ok.map(d => d.li);
+            marcar(-1);
+            if (TOTAL) {
+                vacio.style.display = ok.length ? 'none' : 'block';
+                const v = q('.bq-vacio-txt'); if (v) v.textContent = inp.value.trim();
+                ayuda.textContent = ok.length
+                    ? 'Mostrando ' + ok.length + ' de ' + TOTAL + ' ' + plural + ' — haz clic en uno para seleccionarlo.' : '';
+            }
+        }
+        function elegir(li) {
+            hid.value = li.dataset.id;
+            txt.textContent = (esPaciente ? '' : 'Dr(a). ') + li.dataset.nombre + ' · ' + li.dataset.extra;
+            elegido.style.display = 'flex'; fila.style.display = 'none'; panel.style.display = 'none';
+            if (error) error.style.display = 'none';
+            avisar();
+        }
+        function limpiar() {
+            hid.value = ''; inp.value = ''; fila.style.display = '';
+            elegido.style.display = 'none'; panel.style.display = '';
+            pintar(); inp.focus();
+            avisar();
+        }
+        items.forEach(li => {
+            li.addEventListener('click', () => elegir(li));
+            li.addEventListener('mouseenter', () => marcar(visibles.indexOf(li)));
+        });
+        const usar = q('.bq-usar-ci');
+        if (usar) usar.addEventListener('click', e => {
+            e.preventDefault();
+            if (window.setTipoPaciente) window.setTipoPaciente('nuevo', false);
+            const ci = document.querySelector('input[name="ci_nuevo"]');
+            if (ci && /^[0-9]/.test(inp.value.trim())) ci.value = inp.value.trim();
+            const nom = document.querySelector('input[name="nombre_nuevo"]'); if (nom) nom.focus();
+        });
+        inp.addEventListener('input', pintar);
+        inp.addEventListener('keydown', e => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); marcar(Math.min(activo + 1, visibles.length - 1)); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); marcar(Math.max(activo - 1, 0)); }
+            else if (e.key === 'Enter') {
+                e.preventDefault();
+                const li = visibles[activo >= 0 ? activo : (visibles.length === 1 ? 0 : -1)];
+                if (li) elegir(li);
+            }
+        });
+        btn.addEventListener('click', () => { pintar(); if (visibles.length) marcar(0); else inp.focus(); lista.scrollTop = 0; });
+        quitar.addEventListener('click', limpiar);
+        pintar();
+        window.addEventListener('pageshow', pintar);
+
+        // Médico obligatorio: el campo oculto no se valida solo
+        if (raiz.dataset.requerido) {
+            const form = raiz.closest('form');
+            if (form) form.addEventListener('submit', e => {
+                if (raiz.closest('[hidden]')) return;
+                if (!hid.value) {
+                    e.preventDefault();
+                    if (error) error.style.display = 'block';
+                    raiz.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    inp.focus();
+                }
+            });
+        }
+    }
+    document.querySelectorAll('[data-buscador]').forEach(iniciar);
+})();
 </script>
 </body>
 </html>

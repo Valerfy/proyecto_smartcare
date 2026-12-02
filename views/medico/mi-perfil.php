@@ -4,9 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SmartCare CNS - Mi Perfil</title>
-     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-<link rel="stylesheet" href="../assets/css/syles_medico.css">
+    <link rel="stylesheet" href="../assets/css/syles_medico.css">
+    <link rel="stylesheet" href="../assets/css/tema_cns.css">
+    <link rel="icon" type="image/png" href="../assets/img/logo_cns.png">
+</head>
 <body class="bg-light">
 
 <div class="d-flex">
@@ -37,11 +40,11 @@
                 <div class="card border-0 shadow-sm text-center p-4">
                     <img src="<?= htmlspecialchars($fotoActual) ?>" alt="Doctor"
                          class="rounded-circle shadow-sm mx-auto mb-3" width="120"
-                         onerror="this.src='https://cdn-icons-png.flaticon.com/512/3774/3774299.png'">
+                         onerror="this.onerror=null;this.src='../assets/img/logo_cns.png'">
                     <h5 class="fw-bold"><?= htmlspecialchars($datos['nombre'] . ' ' . $datos['apellido']) ?></h5>
                     <p class="text-muted mb-1"><?= htmlspecialchars($datos['especialidad'] ?? 'Sin especialidad') ?></p>
                     <p class="text-muted mb-0"><i class="bi bi-clock me-1"></i><?= htmlspecialchars($datos['horario'] ?? 'No asignado') ?></p>
-                    <span class="badge mt-3 <?= $datos['estado'] == 1 ? 'bg-success' : 'bg-secondary' ?>">
+                    <span class="badge d-inline-block mt-3 <?= $datos['estado'] == 1 ? 'bg-success' : 'bg-secondary' ?>">
                         <?= $datos['estado'] == 1 ? 'Activo' : 'Inactivo' ?>
                     </span>
                 </div>

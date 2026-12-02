@@ -309,7 +309,7 @@ public static function reportes() {
             $base = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/\\');
             return $base . '/assets/img/' . rawurlencode($archivo);
         }
-        return 'https://cdn-icons-png.flaticon.com/512/3774/3774299.png';
+        return '../assets/img/logo_cns.png';
     }
 
     public static function citasPendientes() {

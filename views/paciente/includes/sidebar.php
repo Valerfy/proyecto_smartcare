@@ -7,15 +7,9 @@ $sidebarApellido = $_SESSION['apellido'] ?? '';
 $sidebarRol = $_SESSION['rol'] ?? 'Paciente';
 ?>
 <nav class="sidebar text-white p-3 d-flex flex-column">
+    <a class="sb-brand" href="index.php?controller=paciente&action=index"><img src="../assets/img/logo_cns.png" alt="Logo CNS"><span><b>SMARTCARE CNS</b><small>Caja Nacional de Salud</small></span></a>
     <div class="d-flex align-items-center gap-3 mb-4 px-3">
-        <span class="logo-atom text-info">⚛️</span>
-        <div>
-            <h4 class="mb-0 text-white">SMARTCARE CNS</h4>
-            <small class="text-info">Salud inteligente</small>
-        </div>
-    </div>
-    <div class="d-flex align-items-center gap-3 mb-4 px-3">
-        <img src="<?= $sidebarFoto ?>" class="rounded-circle border border-light" width="50" alt="Foto de perfil" onerror="this.src='<https://i.pravatar.cc/64?u=><?= $sidebarUid ?>';">
+        <img src="<?= $sidebarFoto ?>" class="rounded-circle border border-light" width="50" alt="Foto de perfil" onerror="this.onerror=null;this.src='../assets/img/logo_cns.png';">
         <div>
             <h6 class="mb-0 text-white"><?= htmlspecialchars($sidebarNombre . ' ' . $sidebarApellido) ?></h6>
             <small class="text-light"><?= htmlspecialchars($sidebarRol) ?></small>

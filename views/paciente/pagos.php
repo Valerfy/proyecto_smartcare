@@ -7,6 +7,8 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="../assets/css/styles.css">
+    <link rel="stylesheet" href="../assets/css/tema_cns.css">
+    <link rel="icon" type="image/png" href="../assets/img/logo_cns.png">
 </head>
 <body>
 <div class="d-flex">
@@ -22,7 +24,7 @@
                 <div class="ms-auto d-flex align-items-center gap-3">
                     <img src="<?= htmlspecialchars($fotoPerfil) ?>"
                          class="rounded-circle" width="40" alt="Foto de perfil"
-                         onerror="this.src='https://i.pravatar.cc/48?u=<?= $usuario['id'] ?>';">
+                         onerror="this.onerror=null;this.src='../assets/img/logo_cns.png'">
                     <div>
                         <span class="fw-bold text-dark"><?= htmlspecialchars($usuario['nombre'] . ' ' . $usuario['apellido']) ?></span>
                         <small class="d-block text-muted"><?= htmlspecialchars($usuario['rol']) ?></small>
