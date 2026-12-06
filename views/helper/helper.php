@@ -36,6 +36,25 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
         <div class="alert alert-warning">El médico ya tiene una cita en ese horario.</div>
     <?php endif; ?>
 
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'ausente'): ?>
+        <div class="alert alert-warning">El médico está ausente en esa fecha (ausencia aprobada). Elige otra fecha u otro médico.</div>
+    <?php endif; ?>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'no_guardado'): ?>
+        <div class="alert alert-danger">No se pudo guardar el cambio de la cita. Intenta nuevamente.</div>
+    <?php endif; ?>
+
+    <?php
+        $erroresAgenda = [
+            'cerrada'         => 'La cita ya fue atendida o cancelada: no se puede modificar.',
+            'medico_inactivo' => 'El médico seleccionado está inactivo o no habilitado para nuevas citas.',
+            'fuera_horario'   => 'El médico no atiende en ese día u horario. Elige otro.',
+            'transicion'      => 'Ese cambio de estado no está permitido. «Completada» solo la registra el médico al guardar el diagnóstico; una cita cancelada o atendida no se reabre.',
+            'cita_inexistente'=> 'La cita indicada no existe.',
+        ];
+        $claveErr = $_GET['error'] ?? '';
+        if (is_string($claveErr) && isset($erroresAgenda[$claveErr])): ?>
+        <div class="alert alert-warning"><?= htmlspecialchars($erroresAgenda[$claveErr]) ?></div>
+    <?php endif; ?>
     <?php if (isset($_GET['error']) && $_GET['error'] === 'motivo_invalido'): ?>
         <div class="alert alert-danger">El motivo debe tener entre 3 y 255 caracteres, con texto real y sin símbolos raros.</div>
     <?php endif; ?>
@@ -478,11 +497,12 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
                     <td><?= htmlspecialchars($c['motivo'] ?: '-') ?></td>
                     <td><span class="estado <?= htmlspecialchars($c['estado']) ?>"><?= ucfirst(str_replace('_', ' ', $c['estado'])) ?></span></td>
                     <td>
-                        <select onchange="cambiarEstado(<?= $c['id'] ?>, this.value, '<?= htmlspecialchars($fecha_filtro) ?>')"
-                                style="padding:6px; border-radius:6px; width:auto;">
+                        <?php $editable = in_array($c['estado'], ['pendiente', 'confirmada'], true); ?>
+                        <select onchange="cambiarEstado(<?= (int)$c['id'] ?>, this.value, '<?= htmlspecialchars($fecha_filtro) ?>')"
+                                style="padding:6px; border-radius:6px; width:auto;" <?= $editable ? '' : 'disabled title="Estado final: no se puede cambiar"' ?>>
                             <option value="pendiente"  <?= $c['estado']=='pendiente'  ? 'selected' : '' ?>>Pendiente</option>
                             <option value="confirmada" <?= $c['estado']=='confirmada' ? 'selected' : '' ?>>Confirmada</option>
-                            <option value="completada" <?= $c['estado']=='completada' ? 'selected' : '' ?>>Completada</option>
+                            <?php if ($c['estado']=='completada'): ?><option value="completada" selected>Completada</option><?php endif; ?>
                             <option value="cancelada"  <?= $c['estado']=='cancelada'  ? 'selected' : '' ?>>Cancelada</option>
                         </select>
                         <a href="index.php?controller=helper&action=index&editar=<?= $c['id'] ?>&tab=agenda&fecha_filtro=<?= htmlspecialchars($fecha_filtro) ?>"

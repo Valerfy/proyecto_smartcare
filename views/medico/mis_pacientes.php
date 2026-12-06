@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link rel="stylesheet" href="../assets/css/syles_medico.css">
     <link rel="stylesheet" href="../assets/css/tema_cns.css">
+    <link rel="stylesheet" href="../assets/css/historial_paciente.css">
     <link rel="icon" type="image/png" href="../assets/img/logo_cns.png">
 </head>
 <body class="bg-light">
@@ -66,8 +67,8 @@
                                 <th>CI</th>
                                 <th>Teléfono</th>
                                 <th>Última cita</th>
+                                <th>Historial del paciente</th>
                                 <th>Estado</th>
-                                <th class="text-end pe-4">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -106,6 +107,14 @@
                                         <?php endif; ?>
                                     </td>
                                     <td>
+                                        <button type="button" class="btn btn-sm btn-light border btn-hist-paciente"
+                                                data-paciente-id="<?= (int)$p['id'] ?>"
+                                                data-paciente-nombre="<?= htmlspecialchars($p['nombre'] . ' ' . $p['apellido']) ?>"
+                                                title="Ver el historial clínico de este paciente">
+                                            <i class="bi bi-journal-medical text-success"></i> Ver historial
+                                        </button>
+                                    </td>
+                                    <td>
                                         <?php
                                         $estado = $p['ultimo_estado'] ?? 'pendiente';
                                         [$bg, $label] = match($estado) {
@@ -118,14 +127,6 @@
                                         ?>
                                         <span class="badge rounded-pill border <?= $bg ?>"><?= $label ?></span>
                                     </td>
-                                    <td class="text-end pe-4">
-                                        <div class="btn-group">
-                                            <a href="index.php?controller=medico&action=historial&buscar=<?= urlencode($p['ci']) ?>"
-                                               class="btn btn-sm btn-light border" title="Ver historial">
-                                                <i class="bi bi-file-earmark-medical text-info"></i>
-                                            </a>
-                                        </div>
-                                    </td>
                                 </tr>
                                 <?php endforeach; ?>
                             <?php endif; ?>
@@ -136,7 +137,36 @@
         </div>
     </div>
 </div>
+
+<!-- FASE 3: ventana flotante «Historial del paciente» (se llena por AJAX desde medico/historialPaciente) -->
+<div class="modal fade" id="modalHistorialPaciente" tabindex="-1" aria-labelledby="hpTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h5 class="modal-title mb-0" id="hpTitulo">Historial del paciente</h5>
+                    <div class="small text-muted" id="hpSubtitulo"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="hp-tabs px-3 pt-2" id="hpTabs" hidden>
+                <ul class="nav nav-pills hp-pills flex-nowrap overflow-auto pb-2" role="tablist">
+                    <li class="nav-item"><button class="nav-link active" data-hp-tab="resumen" type="button">Resumen</button></li>
+                    <li class="nav-item"><button class="nav-link" data-hp-tab="consultas" type="button">Consultas <span class="badge text-bg-light" data-hp-count="consultas"></span></button></li>
+                    <li class="nav-item"><button class="nav-link" data-hp-tab="tratamientos" type="button">Tratamientos <span class="badge text-bg-light" data-hp-count="tratamientos"></span></button></li>
+                    <li class="nav-item"><button class="nav-link" data-hp-tab="medicamentos" type="button">Medicamentos <span class="badge text-bg-light" data-hp-count="medicamentos"></span></button></li>
+                    <li class="nav-item"><button class="nav-link" data-hp-tab="observaciones" type="button">Observaciones <span class="badge text-bg-light" data-hp-count="observaciones"></span></button></li>
+                </ul>
+            </div>
+            <div class="modal-body hp-body" id="hpCuerpo" aria-live="polite"></div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="../assets/js/sidebar.js"></script>
+<script src="../assets/js/historial_paciente.js"></script>
 </body>
 </html>

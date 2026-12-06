@@ -29,7 +29,10 @@ class conexion {
             $conexion->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
             return $conexion;
         } catch (PDOException $e) {
-            die("Error de conexión: " . $e->getMessage());
+            // El detalle técnico (host, usuario, BD) va solo al registro del servidor, nunca al navegador.
+            error_log('[SmartCare] Error de conexión a la base de datos: ' . $e->getMessage());
+            if (!headers_sent()) { http_response_code(503); }
+            die('El servicio no está disponible en este momento. Inténtalo de nuevo más tarde.');
         }
     }
 } 

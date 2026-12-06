@@ -64,11 +64,15 @@ class SolicitudHorarioModel {
             if ((int)$st->fetchColumn() >= self::MAX_CAMBIOS_MES)
                 return 'Ya pediste ' . self::MAX_CAMBIOS_MES . ' cambios de horario en los últimos 30 días. Consulta con administración.';
         }
-        $st = $cn->prepare("SELECT COUNT(*) FROM solicitud_horario          -- evita duplicadas
-                            WHERE medico_id=:m AND tipo=:t AND estado='pendiente'
+        // Evita duplicadas: una ausencia no puede solaparse con otra pendiente o ya aprobada
+        $estadosDup = $tipo === 'ausencia' ? "('pendiente','aprobada')" : "('pendiente')";
+        $st = $cn->prepare("SELECT COUNT(*) FROM solicitud_horario
+                            WHERE medico_id=:m AND tipo=:t AND estado IN $estadosDup
                               AND fecha_inicio <= :fin AND fecha_fin >= :ini");
         $st->execute([':m'=>$medicoId, ':t'=>$tipo, ':ini'=>$ini, ':fin'=>$fin]);
-        if ((int)$st->fetchColumn() > 0) return 'Ya tienes una solicitud pendiente para esas fechas.';
+        if ((int)$st->fetchColumn() > 0)
+            return $tipo === 'ausencia' ? 'Ya tienes una ausencia pendiente o aprobada que coincide con esas fechas.'
+                                        : 'Ya tienes una solicitud pendiente para esas fechas.';
 
         $cn->prepare("INSERT INTO solicitud_horario
               (medico_id, tipo, fecha_inicio, fecha_fin, dia_semana, hora_inicio, hora_fin, categoria, detalle, urgente)
@@ -122,6 +126,57 @@ class SolicitudHorarioModel {
         return (bool)$st->fetchColumn();
     }
 
+    /** Ausencias aprobadas de un médico que tocan el rango [desde, hasta]. */
+    public static function ausenciasAprobadas(int $medicoId, string $desde, string $hasta): array {
+        $st = conexion::conectar()->prepare(
+            "SELECT id, fecha_inicio, fecha_fin, categoria, detalle FROM solicitud_horario
+             WHERE medico_id=:m AND tipo='ausencia' AND estado='aprobada'
+               AND fecha_fin >= :d AND fecha_inicio <= :h
+             ORDER BY fecha_inicio");
+        $st->execute([':m'=>$medicoId, ':d'=>$desde, ':h'=>$hasta]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Fechas (Y-m-d => true) en que el médico está AUSENTE dentro de [desde, hasta].
+     * Solo cuentan las solicitudes APROBADAS: pendientes, rechazadas o canceladas no cambian nada.
+     */
+    public static function fechasAusente(int $medicoId, string $desde, string $hasta): array {
+        $fechas = [];
+        foreach (self::ausenciasAprobadas($medicoId, $desde, $hasta) as $a) {
+            $d = new DateTime(max($a['fecha_inicio'], $desde));
+            $f = new DateTime(min($a['fecha_fin'], $hasta));
+            for (; $d <= $f; $d->modify('+1 day')) $fechas[$d->format('Y-m-d')] = true;
+        }
+        return $fechas;
+    }
+
+    /** Mapa medico_id => [Y-m-d, ...] de fechas de ausencia aprobada (para bloquear el calendario del paciente). */
+    public static function ausenciasPorMedico(array $medicoIds, string $desde, string $hasta): array {
+        $res = [];
+        foreach ($medicoIds as $id) {
+            $fechas = array_keys(self::fechasAusente((int)$id, $desde, $hasta));
+            if ($fechas) $res[(int)$id] = $fechas;
+        }
+        return $res;
+    }
+
+    /** Ausencias aprobadas vigentes (hoy en adelante) con las citas que se conservan para reasignar. */
+    public static function proximasAusenciasMedico(int $medicoId): array {
+        $hoy = date('Y-m-d');
+        $out = [];
+        $st = conexion::conectar()->prepare(
+            "SELECT * FROM solicitud_horario
+             WHERE medico_id=:m AND tipo='ausencia' AND estado='aprobada' AND fecha_fin >= :h
+             ORDER BY fecha_inicio");
+        $st->execute([':m'=>$medicoId, ':h'=>$hoy]);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $a) {
+            $a['citas_conservadas'] = count(self::citasAfectadas($medicoId, max($a['fecha_inicio'], $hoy), $a['fecha_fin']));
+            $out[] = $a;
+        }
+        return $out;
+    }
+
     public static function resolver(int $id, int $revisorId, bool $aprobar, string $respuesta): ?string {
         $respuesta = trim($respuesta);
         if (!$aprobar && mb_strlen($respuesta) < 5) return 'Indica el motivo del rechazo (mínimo 5 caracteres).';
@@ -130,11 +185,18 @@ class SolicitudHorarioModel {
         $cn = conexion::conectar();
         $cn->beginTransaction();
         try {
-            $st = $cn->prepare("SELECT * FROM solicitud_horario WHERE id=:id AND estado='pendiente' FOR UPDATE");
+            $st = $cn->prepare("SELECT s.*, CONCAT(u.nombre,' ',u.apellido) AS medico
+                                FROM solicitud_horario s JOIN usuario u ON u.id = s.medico_id
+                                WHERE s.id=:id AND s.estado='pendiente' FOR UPDATE");
             $st->execute([':id'=>$id]);
             $s = $st->fetch(PDO::FETCH_ASSOC);
             if (!$s) { $cn->rollBack(); return 'La solicitud ya fue resuelta o no existe.'; }
             $medicoId = (int)$s['medico_id'];
+
+            if ($aprobar && $s['tipo'] === 'ausencia' && $s['fecha_fin'] < date('Y-m-d')) {
+                $cn->rollBack();
+                return 'No se puede aprobar una ausencia cuyas fechas ya pasaron.';
+            }
 
             if ($aprobar && $s['tipo'] === 'cambio_horario') {
                 // Todas las citas futuras activas de ese día de la semana deben caber en el nuevo bloque
@@ -151,6 +213,8 @@ class SolicitudHorarioModel {
                    ->execute([':m'=>$medicoId, ':d'=>$s['dia_semana'], ':hi'=>$s['hora_inicio'], ':hf'=>$s['hora_fin']]);
             }
 
+            // Una ausencia aprobada NO toca horario_medico ni las citas: la disponibilidad se calcula por fecha
+            // (enAusencia / fechasAusente), por lo que solo queda INACTIVO el rango aprobado y nada más.
             $cn->prepare("UPDATE solicitud_horario SET estado=:e, respuesta=:r, revisado_por=:u, revisado_en=NOW() WHERE id=:id")
                ->execute([':e'=>$aprobar ? 'aprobada' : 'rechazada', ':r'=>$respuesta !== '' ? $respuesta : null,
                           ':u'=>$revisorId, ':id'=>$id]);
@@ -160,41 +224,34 @@ class SolicitudHorarioModel {
             error_log('resolver solicitud: ' . $e->getMessage());
             return 'No se pudo procesar la solicitud.';
         }
-        
+
+        // Avisos posteriores al commit: un fallo aquí nunca debe deshacer ni ocultar la resolución.
         if ($aprobar && $s['tipo'] === 'ausencia') {
-            foreach (self::citasAfectadas($medicoId, $s['fecha_inicio'], $s['fecha_fin']) as $c) {
-                UsuarioModel::crearNotificacion(
-                    (int)$c['paciente_id'],
-                    'Tu cita necesita reprogramarse',
-                    'Tu cita del ' . date('d/m/Y', strtotime($c['fecha'])) . ' a las ' . substr($c['hora'], 0, 5) .
-                    ' no podrá realizarse. Recepción te contactará para reprogramarla.',
-                    'advertencia',
-                    (int)$c['id']
-                    );
-                    }
-    // 2. Avisar a todos los recepcionistas
-    $nombreMedico = $s['medico'] ?? 'Un médico';
-    $mensajeRecepcion = "$nombreMedico estará ausente del " .
-        date('d/m/Y', strtotime($s['fecha_inicio'])) . " al " .
-        date('d/m/Y', strtotime($s['fecha_fin'])) .
-        ". Hay que reprogramar o reasignar las citas de esos días.";
+            $citas = [];
+            try { $citas = self::citasAfectadas($medicoId, $s['fecha_inicio'], $s['fecha_fin']); }
+            catch (Throwable $e) { error_log('citasAfectadas: ' . $e->getMessage()); }
 
-    $cn = conexion::conectar();
-    $recepcionistas = $cn->query(
-        "SELECT u.id FROM usuario u
-         JOIN rol r ON r.id = u.rol_id
-         WHERE r.nombre = 'recepcionista' AND u.estado = 1"
-    )->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($citas as $c) {
+                try {
+                    UsuarioModel::crearNotificacion(
+                        (int)$c['paciente_id'],
+                        'Tu cita necesita reprogramarse',
+                        'Tu cita del ' . date('d/m/Y', strtotime($c['fecha'])) . ' a las ' . substr($c['hora'], 0, 5) .
+                        ' podría cambiar de médico porque el profesional no estará disponible. Te avisaremos cuando se confirme.',
+                        'advertencia', (int)$c['id']);
+                } catch (Throwable $e) { error_log('notif paciente ausencia: ' . $e->getMessage()); }
+            }
 
-    foreach ($recepcionistas as $rid) {
-        UsuarioModel::crearNotificacion(
-            (int)$rid,
-            'Ausencia de médico aprobada',
-            $mensajeRecepcion,
-            'advertencia'
-        );
-    }
-}
+            // Aviso interno a administración (la tabla `notificacion` es solo de pacientes).
+            try {
+                require_once __DIR__ . '/NotificacionAdminModel.php';
+                $rango = date('d/m/Y', strtotime($s['fecha_inicio']))
+                       . ($s['fecha_fin'] !== $s['fecha_inicio'] ? ' al ' . date('d/m/Y', strtotime($s['fecha_fin'])) : '');
+                NotificacionAdminModel::crear('Ausencia aprobada',
+                    'Dr(a). ' . $s['medico'] . " estará ausente el $rango. Citas que se conservan para reasignar: " . count($citas) . '.',
+                    'advertencia');
+            } catch (Throwable $e) { error_log('notif admin ausencia: ' . $e->getMessage()); }
+        }
         return null;
     }
 }

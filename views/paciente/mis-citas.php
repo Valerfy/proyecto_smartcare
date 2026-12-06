@@ -47,9 +47,8 @@
             if (isset($alertas[$msgKey])): ?>
                 <div class="alert alert-<?= $alertas[$msgKey][0] ?> alert-dismissible fade show" role="alert">
                     <?= $alertas[$msgKey][1] ?>
-                    <?php if ($msgKey === 'cita_error' && !empty($_SESSION['detalle_error_cita'])): ?>
-                        <br><small>Detalle técnico: <?= htmlspecialchars($_SESSION['detalle_error_cita']) ?></small>
-                        <?php unset($_SESSION['detalle_error_cita']); ?>
+                    <?php if ($msgKey === 'cita_error'): ?>
+                        <?php unset($_SESSION['detalle_error_cita']); /* el detalle técnico solo va al registro de errores */ ?>
                     <?php endif; ?>
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
                 </div>

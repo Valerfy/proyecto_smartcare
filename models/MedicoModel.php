@@ -154,6 +154,15 @@ class MedicoModel {
         return $resultado;
     }
 
+    /** Médico con cuenta activa y habilitado para nuevas citas (usuario.estado=1 y medico.disponible=1). */
+    public static function puedeRecibirCitas(int $medicoId): bool {
+        $st = conexion::conectar()->prepare(
+            "SELECT 1 FROM medico m JOIN usuario u ON u.id = m.usuario_id
+             WHERE m.usuario_id = :id AND u.estado = 1 AND m.disponible = 1 LIMIT 1");
+        $st->execute([':id' => $medicoId]);
+        return (bool)$st->fetchColumn();
+    }
+
     public static function atiendeEn(int $medicoId, string $fecha, string $hora): bool {
         require_once __DIR__ . '/SolicitudHorarioModel.php';
         if (SolicitudHorarioModel::enAusencia($medicoId, $fecha)) return false;

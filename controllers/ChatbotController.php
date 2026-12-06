@@ -6,7 +6,7 @@ class ChatbotController
     private const OLLAMA_URL = 'http://localhost:11434/api/chat';
     private const MODEL      = 'qwen2.5:3b'; // modelo que responde directo (qwen3 siempre "piensa" en voz alta)
     private const TIMEOUT    = 120;   // segundos (la 1ª respuesta carga el modelo en memoria y tarda más)
-    private const DEBUG      = true;  // true = muestra la causa técnica en el chat. Poner false en producción.
+    private const DEBUG      = false; // true = muestra la causa técnica en el chat (solo desarrollo). En producción debe ser false.
 
     private string $ultimoError = '';
 
@@ -65,6 +65,7 @@ class ChatbotController
         $respuesta = $this->llamarOllama($data);
 
         if ($respuesta === false) {
+            error_log('[SmartCare] Chatbot: ' . $this->ultimoError);
             $msg = '⚠️ Estoy teniendo problemas técnicos en este momento. Por favor intenta de nuevo en unos segundos.';
             if (self::DEBUG && $this->ultimoError !== '') {
                 $msg .= '<br><small><em>Detalle técnico: ' . htmlspecialchars($this->ultimoError) . '</em></small>';
