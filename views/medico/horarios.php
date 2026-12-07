@@ -151,6 +151,42 @@ $estSol = [   // estado => [clase, icono, texto]
                 <?php endif; ?>
             </section>
 
+            <!-- Fechas con horario INACTIVO (ausencias aprobadas) -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-calendar-x me-2"></i>Fechas con horario inactivo</h6>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($ausenciasVigentes)): ?>
+                        <p class="text-muted mb-0">No tienes ausencias aprobadas próximas. Tu horario semanal está activo.</p>
+                    <?php else: ?>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead><tr><th>Fechas</th><th>Estado del horario</th><th>Citas conservadas</th></tr></thead>
+                                <tbody>
+                                <?php foreach ($ausenciasVigentes as $a): ?>
+                                    <tr>
+                                        <td>
+                                            <?= htmlspecialchars(date('d/m/Y', strtotime($a['fecha_inicio']))) ?>
+                                            <?= $a['fecha_fin'] !== $a['fecha_inicio'] ? ' → ' . htmlspecialchars(date('d/m/Y', strtotime($a['fecha_fin']))) : '' ?>
+                                        </td>
+                                        <td><span class="badge bg-danger">INACTIVO / AUSENTE</span></td>
+                                        <td>
+                                            <?= (int)$a['citas_conservadas'] ?> cita(s)
+                                            <?php if ((int)$a['citas_conservadas'] > 0): ?>
+                                                <small class="text-muted d-block">Administración las reasignará a otro médico.</small>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="small text-muted mt-2 mb-0">Solo esas fechas quedan inactivas; el resto de tu horario no cambia.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+
             <div class="row g-4">
                 <!-- ===== Ausencias aprobadas ===== -->
                 <div class="col-xl-6">
@@ -194,12 +230,41 @@ $estSol = [   // estado => [clase, icono, texto]
                                             </ul>
                                         <?php endif; ?>
                                     </div>
+<<<<<<< HEAD
                                 </article>
                             <?php endforeach; ?>
                             </div>
                             <p class="hz-pie">Solo esas fechas quedan inactivas; el resto de tu horario no cambia.</p>
                         <?php endif; ?>
                     </section>
+=======
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small">Motivo</label>
+                                    <select name="categoria" class="form-select" required>
+                                        <option value="">Seleccione…</option>
+                                        <?php foreach (SolicitudHorarioModel::CATEGORIAS as $k => $v): ?>
+                                            <option value="<?= $k ?>"><?= htmlspecialchars($v) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small">Detalle</label>
+                                    <textarea name="detalle" class="form-control" rows="2" maxlength="255"
+                                        placeholder="Detalle breve. No escribas diagnósticos personales."></textarea>
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" name="urgente" value="1" id="urgente">
+                                    <label class="form-check-label" for="urgente">Es urgente (emergencia / enfermedad)</label>
+                                </div>
+                                <p class="small text-muted">Tu horario solo quedará INACTIVO en esas fechas cuando administración apruebe la solicitud. Mientras esté pendiente o si se rechaza, nada cambia.</p>
+                                <button type="submit" class="btn btn-warning w-100">
+                                    <i class="bi bi-send me-1"></i> Enviar solicitud de ausencia
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+>>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
                 </div>
 
                 <!-- ===== Mis solicitudes ===== -->

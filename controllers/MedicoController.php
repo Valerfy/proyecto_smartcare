@@ -52,10 +52,13 @@ require_once __DIR__ . '/../views/medico/index.php';
     $horarios    = MedicoModel::horariosDelMedico($uid);
     $solicitudes = SolicitudHorarioModel::delMedico($uid);
     $ausenciasVigentes = SolicitudHorarioModel::proximasAusenciasMedico($uid);   // fechas INACTIVAS
+<<<<<<< HEAD
     // Qué pasó con las citas de cada ausencia (aceptadas por otro médico / esperando respuesta)
     try {
         $avanceReasig = ReasignacionModel::resumenPorAusencias(array_map(fn($a) => (int)$a['id'], $ausenciasVigentes));
     } catch (Throwable $e) { error_log('resumenPorAusencias: ' . $e->getMessage()); $avanceReasig = []; }
+=======
+>>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
     $error = $_SESSION['sol_error'] ?? null;  $ok = $_SESSION['sol_ok'] ?? null;
     $old   = $_SESSION['sol_old'] ?? null;     // lo que el médico había escrito si hubo error (para reabrir el formulario)
     unset($_SESSION['sol_error'], $_SESSION['sol_ok'], $_SESSION['sol_old']);
@@ -67,12 +70,17 @@ public static function crearSolicitud() {
     self::requireAuth('medico');
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $e = SolicitudHorarioModel::crear((int)$_SESSION['usuario_id'], $_POST);
+<<<<<<< HEAD
         if ($e) {
             $_SESSION['sol_error'] = $e;
             $_SESSION['sol_old'] = array_intersect_key($_POST,
                 array_flip(['tipo','fecha_inicio','fecha_fin','categoria','detalle','urgente','dia_semana','hora_inicio','hora_fin']));
         }
         else    $_SESSION['sol_ok'] = 'Solicitud enviada. Administración la revisará y verás su respuesta en «Mis solicitudes». Tu horario no cambia hasta que sea aprobada.';
+=======
+        if ($e) $_SESSION['sol_error'] = $e;
+        else    $_SESSION['sol_ok'] = 'Solicitud enviada. Administración la revisará; tu horario no cambia hasta que sea aprobada.';
+>>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
     }
     header('Location: index.php?controller=medico&action=horarios'); exit();
 }

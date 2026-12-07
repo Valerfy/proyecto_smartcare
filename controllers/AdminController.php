@@ -183,7 +183,11 @@ public function resolverSolicitud() {
                     if ($okE) $ok++; else $msgs[] = ['warning', "Cita #$citaId: $txt"];
                 }
                 array_unshift($msgs, [$ok > 0 ? 'success' : 'info', $ok > 0
+<<<<<<< HEAD
                     ? "Solicitudes enviadas: $ok. Cada médico debe aceptar o rechazar desde «Citas por aceptar»; hasta entonces la cita sigue con su médico actual."
+=======
+                    ? "Solicitudes enviadas: $ok. Cada médico debe aceptar o rechazar desde «Citas reasignadas»; hasta entonces la cita sigue con su médico actual."
+>>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
                     : 'No se envió ninguna solicitud.']);
             }
             $_SESSION['reasig_msgs'] = $msgs;
