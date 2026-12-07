@@ -17,7 +17,7 @@ $enlaces = [
     'solicitudes'    => ['solicitudesHorario','bi-calendar2-week',   'Solicitudes horario'],
     'reasignar'      => ['reasignar',         'bi-arrow-left-right', 'Reasignar citas'],
     'auditoria'      => ['auditoria',         'bi-shield-check',     'Auditoría'],
-    'optimizacion'   => ['optimizacion',      'bi-speedometer2',     'Optimización'],
+    //'optimizacion'   => ['optimizacion',      'bi-speedometer2',     'Optimización'],
 ];
 ?>
 <div class="sidebar p-4">

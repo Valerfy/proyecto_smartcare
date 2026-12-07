@@ -154,6 +154,38 @@ class MedicoModel {
         return $resultado;
     }
 
+    /**
+     * Bloques de atención por médico, en el formato que usan los formularios de recepción:
+     *   [ medico_id => [ ['dia_semana'=>1, 'hora_inicio'=>'08:00', 'hora_fin'=>'12:00'], ... ] ]
+     * Sale de horariosPorMedico(), así que coincide exactamente con lo que luego valida atiendeEn()
+     * (incluido el horario por defecto de un médico sin horarios registrados).
+     */
+    public static function bloquesPorMedico(array $medicoIds): array {
+        $paso = self::MINUTOS_POR_CITA * 60;
+        $out = [];
+        foreach (self::horariosPorMedico($medicoIds) as $mid => $dias) {
+            $out[$mid] = [];
+            ksort($dias);
+            foreach ($dias as $dia => $horas) {
+                $horas = array_values(array_unique($horas));
+                sort($horas);
+                $ini = null; $fin = null;
+                foreach ($horas as $h) {
+                    $sig = date('H:i', strtotime('1970-01-01 ' . $h) + $paso);
+                    if ($ini !== null && $fin === $h) { $fin = $sig; continue; }   // sigue el mismo bloque
+                    if ($ini !== null) {
+                        $out[$mid][] = ['dia_semana' => (int)$dia, 'hora_inicio' => $ini, 'hora_fin' => $fin];
+                    }
+                    $ini = $h; $fin = $sig;
+                }
+                if ($ini !== null) {
+                    $out[$mid][] = ['dia_semana' => (int)$dia, 'hora_inicio' => $ini, 'hora_fin' => $fin];
+                }
+            }
+        }
+        return $out;
+    }
+
     /** Médico con cuenta activa y habilitado para nuevas citas (usuario.estado=1 y medico.disponible=1). */
     public static function puedeRecibirCitas(int $medicoId): bool {
         $st = conexion::conectar()->prepare(

@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../models/UsuarioModel.php';
 require_once __DIR__ . '/../models/CitaModel.php';
 require_once __DIR__ . '/../models/MedicoModel.php';
+require_once __DIR__ . '/../models/SolicitudHorarioModel.php';
 require_once __DIR__ . '/../models/ReporteRecepcionModel.php';
 
 class HelperController {
@@ -25,6 +26,18 @@ class HelperController {
         $listaCitas = CitaModel::citasPorFecha($fecha_filtro);
 $medicos    = MedicoModel::listar();
 $pacientes  = UsuarioModel::listarPacientes();
+
+// Disponibilidad real de cada médico (para que el formulario muestre solo sus horas libres)
+$horariosMedicos = [];
+$ocupadosMedicos = [];
+$ausenciasMedicos = [];
+if ($tab === 'agendar' || $cita_editar) {
+    $idsMedicos       = array_map(function ($m) { return (int)$m['medico_id']; }, $medicos);
+    $horariosMedicos  = MedicoModel::bloquesPorMedico($idsMedicos);
+    $ocupadosMedicos  = CitaModel::horariosOcupados();
+    $ausenciasMedicos = SolicitudHorarioModel::ausenciasPorMedico(
+        $idsMedicos, date('Y-m-d'), date('Y-m-d', strtotime('+' . CitaModel::DIAS_MAX_ANTICIPACION . ' days')));
+}
 $reporteFichas = [];
 $filtros = ReporteRecepcionModel::filtrosDesdeGet($_GET);
 if ($tab === 'reportes') {

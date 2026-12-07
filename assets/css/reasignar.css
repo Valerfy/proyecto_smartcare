@@ -1,0 +1,128 @@
+/* =====================================================================
+   SMARTCARE CNS · Reasignación de citas (admin)
+   Se carga DESPUÉS de tema_cns.css. Todo va acotado a .reasignar para no
+   afectar a las demás pantallas del panel.
+   ===================================================================== */
+
+.reasignar{max-width:1440px;margin:0 auto}
+
+/* ---------- Encabezado de página ---------- */
+.reasignar .pagina-cab{margin-bottom:24px}
+.reasignar .pagina-cab h2{font-size:1.65rem;margin-bottom:6px}
+.reasignar .pagina-cab p{max-width:74ch;font-size:.95rem;line-height:1.55;margin:0}
+.reasignar .pagina-cab strong{color:var(--navy);font-weight:600}
+
+/* ---------- Tarjetas ---------- */
+.reasignar .card{margin-bottom:24px!important}
+.reasignar .card-header{display:flex;align-items:center;flex-wrap:wrap;gap:10px;
+  padding:16px 22px;font-size:1.02rem}
+.reasignar .card-header .bi{color:var(--a1);font-size:1.1rem}
+.reasignar .card-body{padding:22px!important}
+.reasignar .card-body.sin-pad{padding:0 0 4px!important}
+
+.reasignar .chip{display:inline-flex;align-items:center;gap:5px;background:#e3f2ee;color:var(--a3);
+  border-radius:999px;padding:.22em .75em;font-size:.78rem;font-weight:600;line-height:1.4}
+.reasignar .chip .bi{font-size:.8rem;color:inherit}
+.reasignar .card-header .enlace-aparte{margin-left:auto;font-size:.85rem;font-weight:600;text-decoration:none}
+.reasignar .card-header .enlace-aparte:hover{text-decoration:underline}
+
+/* ---------- Tablas ---------- */
+.reasignar .table-responsive{border-radius:14px;border:1px solid var(--line)}
+.reasignar .table{margin:0;font-size:.92rem}
+.reasignar .table thead th{
+  text-transform:none!important;letter-spacing:0!important;font-size:.84rem!important;
+  font-weight:600!important;padding:12px 18px!important;white-space:nowrap}
+.reasignar .table thead th:first-child{border-top-left-radius:0}
+.reasignar .table thead th:last-child{border-top-right-radius:0}
+.reasignar .table tbody td{padding:16px 18px!important;border-bottom:1px solid #eef2f6!important;
+  line-height:1.4}
+.reasignar .table tbody tr:last-child td{border-bottom:0!important}
+.reasignar .table small,.reasignar .table .small{font-size:.8rem}
+.reasignar .col-accion{width:1%;white-space:nowrap;text-align:right}
+.reasignar .fila-activa,.reasignar .fila-activa:hover{background:#eef7f4!important}
+
+/* Celdas con dos líneas (principal + secundaria) */
+.reasignar .dato-1{display:block;font-weight:600;color:var(--ink)}
+.reasignar .dato-2{display:block;font-size:.8rem;color:var(--mut);margin-top:2px}
+.reasignar .dato-2 .bi{margin-right:3px}
+.reasignar .traspaso .hacia{display:flex;align-items:flex-start;gap:6px;margin-top:6px;
+  color:var(--a3);font-weight:600}
+.reasignar .traspaso .hacia .bi{color:var(--a2);margin-top:2px}
+
+/* Respuesta del médico (dentro de la columna de estado) */
+.reasignar .respuesta{margin-top:8px;font-size:.86rem;color:#334155;line-height:1.45;max-width:46ch}
+.reasignar .respuesta.rechazo{border-left:3px solid #fca5a5;padding-left:10px;font-style:italic}
+.reasignar .respuesta.neutra{color:var(--mut)}
+
+/* ---------- Insignias de estado (suaves, legibles) ---------- */
+.reasignar .badge{font-size:.77rem;font-weight:600;padding:.42em .85em;letter-spacing:0}
+.reasignar .badge.bg-success{background:#dcfce7!important;color:#166534!important}
+.reasignar .badge.bg-danger{background:#fee2e2!important;color:#991b1b!important}
+.reasignar .badge.bg-warning{background:#fef3c7!important;color:#92400e!important}
+.reasignar .badge.bg-secondary{background:#e2e8f0!important;color:#334155!important}
+.reasignar .badge.bg-info{background:#dbeafe!important;color:#1e40af!important}
+
+/* ---------- Botones ---------- */
+.reasignar .btn-sm{padding:.45rem .95rem;font-size:.84rem}
+.reasignar .btn-outline-light{--bs-btn-color:var(--a1);--bs-btn-border-color:#b6d8cf;
+  --bs-btn-hover-bg:var(--a1);--bs-btn-hover-color:#fff;background:#fff}
+
+/* ---------- Avisos recientes ---------- */
+.reasignar .avisos{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+.reasignar .avisos-cab{display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:10px}
+.reasignar .avisos-titulo{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--navy)}
+.reasignar .avisos-titulo .btn{padding:.25rem .55rem}
+.reasignar .aviso-item{display:flex;gap:14px;padding:14px 4px;border-bottom:1px solid #eef2f6}
+.reasignar .aviso-item:last-child{border-bottom:0}
+.reasignar .aviso-item .bi{font-size:1.15rem;margin-top:1px}
+.reasignar .aviso-item .t{font-weight:600;color:var(--navy)}
+.reasignar .aviso-item .m{font-size:.88rem;color:#334155;margin-top:2px}
+.reasignar .aviso-item .f{font-size:.78rem;color:var(--mut);margin-top:3px}
+.reasignar #avisosResumen{margin:10px 0 0}
+
+/* ---------- Formularios ---------- */
+.reasignar .form-select-sm{min-width:230px;padding-top:.5rem;padding-bottom:.5rem;font-size:.88rem}
+.reasignar .form-label{margin-bottom:6px}
+
+/* ---------- Pie con nota + botón de envío ---------- */
+.reasignar .envio-pie{display:flex;align-items:center;justify-content:space-between;gap:20px;
+  flex-wrap:wrap;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.reasignar .nota-ayuda{display:flex;gap:10px;max-width:78ch;margin:0;font-size:.84rem;
+  line-height:1.55;color:var(--mut)}
+.reasignar .nota-ayuda .bi{color:var(--a2);font-size:1rem;margin-top:1px}
+.reasignar .envio-pie .btn{padding:.65rem 1.4rem;font-size:.95rem}
+
+.reasignar .vacio{display:flex;align-items:center;gap:12px;margin:0;color:var(--mut)}
+.reasignar .vacio .bi{font-size:1.4rem;color:var(--a2)}
+
+/* ---------- Botones de sección (pestañas) ---------- */
+.reasignar .rs-tabs{display:flex;flex-wrap:wrap;gap:6px;width:fit-content;max-width:100%;
+  padding:6px;margin-bottom:22px;background:#fff;border-radius:16px;box-shadow:var(--sombra)}
+.reasignar .rs-tab{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;
+  color:#475569;font:inherit;font-size:.92rem;font-weight:600;line-height:1.2;
+  padding:11px 18px;border-radius:12px;cursor:pointer;
+  transition:background .15s,color .15s,box-shadow .15s}
+.reasignar .rs-tab .bi{font-size:1rem;color:var(--a2)}
+.reasignar .rs-tab:hover{background:#eef6f3;color:var(--a3)}
+.reasignar .rs-tab:focus-visible{outline:3px solid rgba(11,107,87,.35);outline-offset:1px}
+.reasignar .rs-tab.active{background:linear-gradient(135deg,var(--a1),var(--a3));color:#fff;
+  box-shadow:0 10px 20px -12px rgba(0,72,64,.7)}
+.reasignar .rs-tab.active .bi{color:#fff}
+.reasignar .rs-count{display:inline-block;min-width:22px;padding:.12em .6em;border-radius:999px;
+  background:#e2e8f0;color:#334155;font-size:.74rem;font-weight:700;text-align:center}
+.reasignar .rs-count.alerta{background:#fef3c7;color:#92400e}
+.reasignar .rs-count.nuevo{background:#fee2e2;color:#991b1b}
+.reasignar .rs-tab.active .rs-count{background:rgba(255,255,255,.22);color:#fff}
+.reasignar .tab-pane:focus{outline:0}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width:768px){
+  .reasignar .card-body{padding:16px!important}
+  .reasignar .card-header{padding:14px 16px}
+  .reasignar .table thead th,.reasignar .table tbody td{padding:12px!important}
+  .reasignar .envio-pie{flex-direction:column;align-items:stretch}
+  .reasignar .envio-pie .btn{width:100%}
+  .reasignar .rs-tabs{width:100%}
+  .reasignar .rs-tab{flex:1 1 auto;justify-content:center;padding:10px 12px;font-size:.85rem}
+}

@@ -101,6 +101,9 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
             ? json_encode((object)$horariosMedicos, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)
             : 'null';
         $defJson = json_encode(array_map(function ($h) { return substr($h, 0, 5); }, $horarios), JSON_HEX_TAG);
+        $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
+        $ocupJson  = json_encode((object)($ocupadosMedicos ?? []),  $jsonFlags);   // medico_id => ['Y-m-d H:i', ...]
+        $ausJson   = json_encode((object)($ausenciasMedicos ?? []), $jsonFlags);   // medico_id => ['Y-m-d', ...]
     ?>
     <style>
         .cita-paso{grid-column:1 / -1}
@@ -290,6 +293,8 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
         // Datos del controlador. HM = null significa que aún no envía los horarios por médico.
         const HM = <?= $hmJson ?>;
         const DEFECTO = <?= $defJson ?>;
+        const OCUP = <?= $ocupJson ?>;   // citas ya tomadas por médico
+        const AUS  = <?= $ausJson ?>;    // fechas de ausencia aprobada por médico
         const PASO = 30; // minutos por cita
 
         const DIAS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -318,6 +323,7 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
         function slotsDe(id, f) {
             const dow = new Date(f + 'T00:00:00').getDay() || 7;
             let slots = [];
+            if ((AUS[id] || []).includes(f)) return { slots: [], dow, msg: 'El médico no atiende en esa fecha (ausencia aprobada). Elige otra fecha.' };
             if (HM === null) {
                 slots = DEFECTO.map(aMin);
             } else {
@@ -326,6 +332,8 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
                 if (!b[dow]) return { slots: [], dow, msg: 'No atiende ese día. Elige uno de estos: ' + dias.map(n => DIAS[n].toLowerCase()).join(', ') + '.' };
                 b[dow].forEach(z => { for (let m = z[0]; m + PASO <= z[1]; m += PASO) slots.push(m); });
             }
+            const tomadas = OCUP[id] || [];
+            slots = slots.filter(m => !tomadas.includes(f + ' ' + aHora(m)));   // quita las horas ya ocupadas
             if (f === ymd(new Date())) {
                 const n = new Date(), ahora = n.getHours() * 60 + n.getMinutes();
                 slots = slots.filter(m => m > ahora);
@@ -372,7 +380,7 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
                 aviso.textContent = r.msg; aviso.classList.add('err');
                 return;
             }
-            aviso.textContent = 'Elige la hora de la cita.';
+            aviso.textContent = r.slots.length + ' hora(s) disponible(s) para esta fecha.';
             hora.append(opt('', 'Seleccionar hora'));
             r.slots.forEach(m => hora.append(opt(aHora(m) + ':00', aHora(m))));
             if (previa && Array.from(hora.options).some(o => o.value === previa)) hora.value = previa;
@@ -437,7 +445,7 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
         <p style="margin-bottom:20px;"><strong>Paciente:</strong>
             <?= htmlspecialchars($cita_editar['nombre'] . ' ' . $cita_editar['apellido']) ?>
         </p>
-        <form method="POST" action="index.php?controller=helper&action=editarCita" class="form-grid">
+        <form method="POST" action="index.php?controller=helper&action=editarCita" class="form-grid" id="form-editar-cita">
             <input type="hidden" name="cita_id" value="<?= $cita_editar['id'] ?>">
             <select name="medico" required>
                 <option value="">Seleccionar Médico</option>
@@ -449,12 +457,10 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
             </select>
             <input type="date" name="fecha" value="<?= htmlspecialchars($cita_editar['fecha']) ?>" min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime('+' . CitaModel::DIAS_MAX_ANTICIPACION . ' days')) ?>" required>
             <select name="hora" required>
-                <?php foreach ($horarios as $h): ?>
-                    <option value="<?= $h ?>" <?= ($h == $cita_editar['hora']) ? 'selected' : '' ?>>
-                        <?= substr($h, 0, 5) ?>
-                    </option>
-                <?php endforeach; ?>
+                <?php /* Se rehace en el navegador con las horas libres del médico; esta opción es solo el valor actual */ ?>
+                <option value="<?= htmlspecialchars($cita_editar['hora']) ?>" selected><?= htmlspecialchars(substr($cita_editar['hora'], 0, 5)) ?></option>
             </select>
+            <small id="editar-aviso" style="grid-column:1 / -1;color:var(--mut,#64748b);"></small>
             <textarea name="motivo" rows="3" maxlength="255"><?= htmlspecialchars($cita_editar['motivo'] ?? '') ?></textarea>
             <div style="grid-column: 1 / -1; display: flex; gap: 15px;">
                 <button type="submit" class="btn-success">Guardar Cambios</button>
@@ -464,6 +470,77 @@ $horarios = ['08:00:00','08:30:00','09:00:00','09:30:00','10:00:00','10:30:00','
                 </a>
             </div>
         </form>
+        <?php
+            $jf = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
+            $edDatos = json_encode([
+                'hm'    => (object)($horariosMedicos ?? []),
+                'ocup'  => (object)($ocupadosMedicos ?? []),
+                'aus'   => (object)($ausenciasMedicos ?? []),
+                'actual'=> ['medico' => (string)$cita_editar['medico_id'], 'fecha' => (string)$cita_editar['fecha'],
+                            'hora' => substr((string)$cita_editar['hora'], 0, 5)],
+            ], $jf);
+        ?>
+        <script>
+        // Editar cita: la hora solo ofrece los horarios libres del médico elegido en la fecha elegida
+        (function () {
+            const D = <?= $edDatos ?>;
+            const form = document.getElementById('form-editar-cita');
+            if (!form) return;
+            const medico = form.elements.medico, fecha = form.elements.fecha, hora = form.elements.hora;
+            const aviso = document.getElementById('editar-aviso');
+            const PASO = 30;
+            const aMin = t => { const p = String(t).split(':'); return (+p[0]) * 60 + (+p[1] || 0); };
+            const aHora = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+            const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+            function libres(id, f) {
+                const dow = new Date(f + 'T00:00:00').getDay() || 7;
+                if ((D.aus[id] || []).includes(f)) return { s: [], msg: 'El médico no atiende en esa fecha (ausencia aprobada). Elige otra fecha.' };
+                const bloques = (D.hm[id] || []).filter(r => +r.dia_semana === dow);
+                if (!bloques.length) return { s: [], msg: 'El médico no atiende ese día de la semana. Elige otra fecha.' };
+                let s = [];
+                bloques.forEach(r => { for (let m = aMin(r.hora_inicio); m + PASO <= aMin(r.hora_fin); m += PASO) s.push(m); });
+                const tomadas = D.ocup[id] || [];
+                const esLaActual = h => String(id) === D.actual.medico && f === D.actual.fecha && h === D.actual.hora;
+                s = s.filter(m => !tomadas.includes(f + ' ' + aHora(m)) || esLaActual(aHora(m)));
+                if (f === ymd(new Date())) {
+                    const n = new Date(), ahora = n.getHours() * 60 + n.getMinutes();
+                    s = s.filter(m => m > ahora);
+                }
+                s = Array.from(new Set(s)).sort((a, b) => a - b);
+                return { s, msg: s.length ? '' : 'Ya no quedan horarios disponibles en esa fecha.' };
+            }
+
+            function opt(v, t) { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; }
+
+            function pintar() {
+                const previa = hora.value;
+                hora.textContent = '';
+                fecha.setCustomValidity('');
+                aviso.textContent = '';
+                if (!medico.value || !fecha.value) { hora.append(opt('', 'Elige médico y fecha')); return; }
+                const r = libres(medico.value, fecha.value);
+                if (r.msg) {
+                    hora.append(opt('', 'Sin horarios'));
+                    fecha.setCustomValidity(r.msg);
+                    aviso.textContent = r.msg;
+                    aviso.style.color = '#b91c1c';
+                    return;
+                }
+                aviso.style.color = '';
+                aviso.textContent = r.s.length + ' hora(s) disponible(s) para esta fecha.';
+                hora.append(opt('', 'Seleccionar hora'));
+                r.s.forEach(m => hora.append(opt(aHora(m) + ':00', aHora(m))));
+                const objetivo = previa || (D.actual.hora + ':00');
+                if (Array.from(hora.options).some(o => o.value === objetivo)) hora.value = objetivo;
+            }
+
+            medico.addEventListener('change', pintar);
+            fecha.addEventListener('input', pintar);
+            fecha.addEventListener('change', pintar);
+            pintar();
+        })();
+        </script>
     </div>
     <?php endif; ?>
 
