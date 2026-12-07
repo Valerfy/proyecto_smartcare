@@ -57,15 +57,11 @@ class ReasignacionModel {
     /* ---------- Reglas ---------- */
 
     public static function esReasignable(array $cita): bool {
-<<<<<<< HEAD
         if (!in_array($cita['estado'] ?? '', self::ACTIVAS, true)) return false;
         $fecha = (string)($cita['fecha'] ?? '');
         if ($fecha > date('Y-m-d')) return true;
         // Una cita de hoy solo se reasigna si su hora todavía no pasó.
         return $fecha === date('Y-m-d') && substr((string)($cita['hora'] ?? '00:00'), 0, 5) > date('H:i');
-=======
-        return in_array($cita['estado'] ?? '', self::ACTIVAS, true) && ($cita['fecha'] ?? '') >= date('Y-m-d');
->>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
     }
 
     /** Solicitud pendiente de otro médico-cita para el mismo médico, fecha y hora (reserva blanda del horario). */
@@ -348,7 +344,6 @@ class ReasignacionModel {
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
-<<<<<<< HEAD
     /**
      * Avance de la reasignación por ausencia, para que el médico que se ausenta vea qué pasó con sus citas.
      * @param int[] $ausenciaIds
@@ -373,8 +368,6 @@ class ReasignacionModel {
         return $res;
     }
 
-=======
->>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
     public static function ausenciaPorId(int $id): ?array {
         $st = conexion::conectar()->prepare(
             "SELECT s.*, u.nombre, u.apellido, m.especialidad_id, e.nombre AS especialidad

@@ -1,9 +1,5 @@
 <?php
-<<<<<<< HEAD
 // Citas por aceptar: administración le propone al médico atender citas de un colega que no estará.
-=======
-// Citas reasignadas al médico: debe aceptarlas o rechazarlas.
->>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
 // Variables que llegan del controlador: $citas, $respondidas, $mensaje, $mensajeTipo, $medico, $foto
 $h = function ($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
 $tiposAlerta = ['success', 'warning', 'danger', 'info'];
@@ -47,21 +43,6 @@ $resultado = [
         <div class="p-4">
             <?php include __DIR__ . '/../components/volver.php'; ?>
 
-<<<<<<< HEAD
-=======
-            <div class="alert alert-light border shadow-sm d-flex align-items-start gap-3">
-                <i class="bi bi-info-circle-fill text-primary fs-4"></i>
-                <div>
-                    <strong>¿Qué es esto?</strong><br>
-                    El administrador te propone atender estas citas de otro médico. La fecha y la hora no cambian.
-                    <ul class="mb-0 mt-1 small">
-                        <li><strong>Aceptar:</strong> la cita se registra en tu calendario y se avisa al paciente y a administración.</li>
-                        <li><strong>Rechazar:</strong> debes escribir una justificación; la cita no se cancela, administración elegirá a otro médico.</li>
-                    </ul>
-                </div>
-            </div>
-
->>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
             <?php if (!empty($mensaje)): ?>
                 <div class="alert alert-<?= $h($mensajeTipo) ?> alert-dismissible fade show border-0 shadow-sm" role="alert">
                     <?= $h($mensaje) ?>
@@ -69,7 +50,6 @@ $resultado = [
                 </div>
             <?php endif; ?>
 
-<<<<<<< HEAD
             <!-- Cómo funciona -->
             <p class="text-muted mb-2">Cuando un colega de tu especialidad no puede atender a un paciente, administración te propone <strong>atenderlo tú</strong>. La fecha y la hora no cambian.</p>
             <div class="pasos mb-4">
@@ -167,90 +147,6 @@ $resultado = [
                                 <td><?= $h($r['pac_nombre'] . ' ' . $r['pac_apellido']) ?></td>
                                 <td><?= $ori !== '' ? 'Dr(a). ' . $h($ori) : '—' ?></td>
                                 <td><span class="badge bg-<?= $bg ?>"><?= $h($txt) ?></span></td>
-=======
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white fw-bold py-3">
-                    <i class="bi bi-arrow-left-right text-primary me-2"></i>
-                    Pendientes de tu respuesta
-                    <span class="badge rounded-pill bg-primary ms-2"><?= count($citas) ?></span>
-                </div>
-
-                <?php if (empty($citas)): ?>
-                    <div class="card-body text-center text-muted py-5">
-                        <i class="bi bi-check2-circle fs-1 text-success"></i>
-                        <p class="mt-2 mb-0">No tienes citas pendientes de aceptación.</p>
-                    </div>
-                <?php else: ?>
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th class="ps-4">Fecha</th>
-                                    <th>Hora</th>
-                                    <th>Paciente</th>
-                                    <th>CI</th>
-                                    <th>Motivo</th>
-                                    <th>Médico original</th>
-                                    <th>Especialidad</th>
-                                    <th class="text-end pe-4">Acción</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($citas as $c):
-                                    $ts   = strtotime($c['fecha']);
-                                    $antes = trim(($c['ori_nombre'] ?? '') . ' ' . ($c['ori_apellido'] ?? ''));
-                                ?>
-                                    <tr>
-                                        <td class="ps-4 fw-semibold">
-                                            <?= $dias[(int)date('w', $ts)] ?> <?= date('d/m/Y', $ts) ?>
-                                            <?php if ($c['fecha'] === date('Y-m-d')): ?>
-                                                <span class="badge bg-danger ms-1">Hoy</span>
-                                            <?php elseif ($c['fecha'] === date('Y-m-d', strtotime('+1 day'))): ?>
-                                                <span class="badge bg-warning text-dark ms-1">Mañana</span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td><?= $h(substr($c['hora'], 0, 5)) ?></td>
-                                        <td><?= $h($c['pac_nombre'] . ' ' . $c['pac_apellido']) ?></td>
-                                        <td><?= $h($c['pac_ci']) ?></td>
-                                        <td><?= $h($c['motivo'] ?: '—') ?></td>
-                                        <td><?= $antes !== '' ? 'Dr(a). ' . $h($antes) : '—' ?></td>
-                                        <td><?= $h($c['especialidad']) ?></td>
-                                        <td class="text-end pe-4 text-nowrap">
-                                            <form method="POST" action="index.php?controller=medico&action=responderReasignacion" class="d-inline">
-                                                <input type="hidden" name="reasignacion_id" value="<?= (int)$c['reasignacion_id'] ?>">
-                                                <button type="submit" name="decision" value="aceptar" class="btn btn-success btn-sm me-1">
-                                                    <i class="bi bi-check-lg"></i> Aceptar
-                                                </button>
-                                            </form>
-                                            <button type="button" class="btn btn-outline-danger btn-sm"
-                                                    data-bs-toggle="modal" data-bs-target="#modalRechazo"
-                                                    data-cita="<?= (int)$c['reasignacion_id'] ?>"
-                                                    data-detalle="<?= $h($c['pac_nombre'] . ' ' . $c['pac_apellido'] . ' · ' . date('d/m/Y', $ts) . ' ' . substr($c['hora'], 0, 5)) ?>">
-                                                <i class="bi bi-x-lg"></i> Rechazar
-                                            </button>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                <?php endif; ?>
-            </div>
-
-            <?php if (!empty($respondidas)): ?>
-            <div class="card border-0 shadow-sm mt-4">
-                <div class="card-header bg-white fw-bold py-3"><i class="bi bi-clock-history text-secondary me-2"></i>Respondidas recientemente</div>
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead class="table-light"><tr><th class="ps-4">Cita</th><th>Paciente</th><th>Estado</th><th>Tu justificación</th></tr></thead>
-                        <tbody>
-                        <?php foreach ($respondidas as $r):
-                            $bg = ['aceptada'=>'success','rechazada'=>'danger','cancelada'=>'secondary'][$r['estado']] ?? 'secondary'; ?>
-                            <tr>
-                                <td class="ps-4"><?= $h(date('d/m/Y', strtotime($r['fecha']))) ?> <?= $h(substr($r['hora'], 0, 5)) ?></td>
-                                <td><?= $h($r['pac_nombre'] . ' ' . $r['pac_apellido']) ?></td>
-                                <td><span class="badge bg-<?= $bg ?>"><?= $h($r['estado']) ?></span></td>
->>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
                                 <td class="small text-muted"><?= $h($r['justificacion'] ?: '—') ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -267,19 +163,13 @@ $resultado = [
 <div class="modal fade" id="modalAceptar" tabindex="-1" aria-labelledby="modalAceptarTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form method="POST" action="index.php?controller=medico&action=responderReasignacion" class="modal-content">
-<<<<<<< HEAD
             <input type="hidden" name="reasignacion_id" id="aceptarId" value="">
             <input type="hidden" name="decision" value="aceptar">
-=======
-            <input type="hidden" name="reasignacion_id" id="rechazoCitaId" value="">
-            <input type="hidden" name="decision" value="rechazar">
->>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
             <div class="modal-header">
                 <h5 class="modal-title" id="modalAceptarTitulo"><i class="bi bi-check-circle text-success me-2"></i>¿Atenderás esta cita?</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
-<<<<<<< HEAD
                 <p class="mb-1"><strong id="aceptarPaciente"></strong></p>
                 <p class="mb-3" id="aceptarCuando"></p>
                 <p class="small text-muted mb-0">La cita se agregará a tu agenda y se avisará al paciente y a administración. La fecha y la hora no cambian.</p>
@@ -307,11 +197,6 @@ $resultado = [
                 <p class="mb-3" id="rechazoCuando"></p>
                 <p class="small text-muted">La cita <strong>no se cancela</strong>: administración verá tu motivo y le propondrá la cita a otro médico.</p>
                 <label for="rechazoMotivo" class="form-label fw-semibold">Motivo <span class="text-danger">*</span></label>
-=======
-                <p class="mb-2">Cita: <strong id="rechazoDetalle"></strong></p>
-                <p class="small text-muted">La cita no se cancela: seguirá pendiente de reasignación y el administrador verá tu justificación.</p>
-                <label for="rechazoMotivo" class="form-label fw-semibold">Justificación <span class="text-danger">*</span></label>
->>>>>>> 23cc514f98f8b16ba6e8ad608db0b824f2bd5ee3
                 <textarea class="form-control" id="rechazoMotivo" name="motivo" rows="3"
                           minlength="5" maxlength="255" required
                           placeholder="Ej.: Tengo cirugía programada a esa hora / No atiendo ese día."></textarea>
