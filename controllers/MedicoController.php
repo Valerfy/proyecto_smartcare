@@ -8,6 +8,8 @@ require_once __DIR__ . '/../models/SolicitudHorarioModel.php';
 require_once __DIR__ . '/../models/TratamientoModel.php';
 require_once __DIR__ . '/../models/Validador.php';
 require_once __DIR__ . '/../models/NotificacionAdminModel.php';
+require_once __DIR__ . '/../models/ReasignacionModel.php';
+require_once __DIR__ . '/../models/RegistroMedicoModel.php';
 
 class MedicoController {
 
@@ -31,24 +33,13 @@ class MedicoController {
         $citas_por_dia[$dia][] = $c;
         }
 
-$ausencias_mes = [];
-$stAus = conexion::conectar()->prepare(
-    "SELECT fecha_inicio, fecha_fin FROM solicitud_horario
-     WHERE medico_id = :m AND tipo = 'ausencia' AND estado = 'aprobada'
-       AND fecha_fin >= :inicio AND fecha_inicio <= :fin"
-);
 $inicioMes = sprintf('%04d-%02d-01', $cal_anio, $cal_mes);
 $finMes    = date('Y-m-t', strtotime($inicioMes));
-$stAus->execute([':m' => $medicoId, ':inicio' => $inicioMes, ':fin' => $finMes]);
-foreach ($stAus->fetchAll(PDO::FETCH_ASSOC) as $a) {
-    $f = strtotime($a['fecha_inicio']);
-    $t = strtotime($a['fecha_fin']);
-    for ($d = $f; $d <= $t; $d += 86400) {
-        if ((int)date('Y', $d) === $cal_anio && (int)date('n', $d) === $cal_mes) {
-            $ausencias_mes[(int)date('j', $d)] = true;
-        }
-    }
+$ausencias_mes = [];   // día del mes => true (AUSENTE: ausencia aprobada)
+foreach (array_keys(SolicitudHorarioModel::fechasAusente((int)$medicoId, $inicioMes, $finMes)) as $f) {
+    $ausencias_mes[(int)date('j', strtotime($f))] = true;
 }
+$ausente_hoy = SolicitudHorarioModel::enAusencia((int)$medicoId, date('Y-m-d'));
 
 require_once __DIR__ . '/../views/medico/index.php';
 
@@ -58,10 +49,16 @@ require_once __DIR__ . '/../views/medico/index.php';
     $uid     = (int)$_SESSION['usuario_id'];
     $medico  = MedicoModel::findByUsuarioId($uid);
     $foto    = self::fotoUrl($medico['foto'] ?? '');
-    $horarios    = MedicoModel::horariosDelMedico($uid);          // solo lectura
+    $horarios    = MedicoModel::horariosDelMedico($uid);
     $solicitudes = SolicitudHorarioModel::delMedico($uid);
+    $ausenciasVigentes = SolicitudHorarioModel::proximasAusenciasMedico($uid);   // fechas INACTIVAS
+    // Qué pasó con las citas de cada ausencia (aceptadas por otro médico / esperando respuesta)
+    try {
+        $avanceReasig = ReasignacionModel::resumenPorAusencias(array_map(fn($a) => (int)$a['id'], $ausenciasVigentes));
+    } catch (Throwable $e) { error_log('resumenPorAusencias: ' . $e->getMessage()); $avanceReasig = []; }
     $error = $_SESSION['sol_error'] ?? null;  $ok = $_SESSION['sol_ok'] ?? null;
-    unset($_SESSION['sol_error'], $_SESSION['sol_ok']);
+    $old   = $_SESSION['sol_old'] ?? null;     // lo que el médico había escrito si hubo error (para reabrir el formulario)
+    unset($_SESSION['sol_error'], $_SESSION['sol_ok'], $_SESSION['sol_old']);
     $dias = [1=>'Lunes',2=>'Martes',3=>'Miércoles',4=>'Jueves',5=>'Viernes',6=>'Sábado',7=>'Domingo'];
     require_once __DIR__ . '/../views/medico/horarios.php';
 }
@@ -70,8 +67,12 @@ public static function crearSolicitud() {
     self::requireAuth('medico');
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $e = SolicitudHorarioModel::crear((int)$_SESSION['usuario_id'], $_POST);
-        if ($e) $_SESSION['sol_error'] = $e;
-        else    $_SESSION['sol_ok'] = 'Solicitud enviada. Recepción o administración la revisará.';
+        if ($e) {
+            $_SESSION['sol_error'] = $e;
+            $_SESSION['sol_old'] = array_intersect_key($_POST,
+                array_flip(['tipo','fecha_inicio','fecha_fin','categoria','detalle','urgente','dia_semana','hora_inicio','hora_fin']));
+        }
+        else    $_SESSION['sol_ok'] = 'Solicitud enviada. Administración la revisará y verás su respuesta en «Mis solicitudes». Tu horario no cambia hasta que sea aprobada.';
     }
     header('Location: index.php?controller=medico&action=horarios'); exit();
 }
@@ -210,15 +211,78 @@ if (!$citaProp || (int)$citaProp['medico_id'] !== (int)$_SESSION['usuario_id']) 
         require_once __DIR__ . '/../views/medico/mis_pacientes.php';
     }
 
+    /** FASE 3: «Historial clínico» pasó a ser «Registro semanal». La URL antigua se conserva y redirige. */
     public static function historial() {
         self::requireAuth('medico');
-        $uid         = $_SESSION['usuario_id'];
-        $medico      = MedicoModel::findByUsuarioId($uid);
-        $foto        = self::fotoUrl($medico['foto'] ?? '');
-        $medicoId    = $medico['medico_id'];
-        $busqueda    = trim($_GET['buscar'] ?? '');
-        $historiales = HistorialModel::historialMedico($medicoId, $busqueda);
-        require_once __DIR__ . '/../views/medico/historial-doctor.php';
+        header('Location: index.php?controller=medico&action=registroSemanal');
+        exit();
+    }
+
+    /** FASE 3-B: Registro semanal de actividad médica (solo lectura). */
+    public static function registroSemanal() {
+        self::requireAuth('medico');
+        $uid      = $_SESSION['usuario_id'];
+        $medico   = MedicoModel::findByUsuarioId($uid);
+        if (!$medico) die('Error: No se encontró el perfil del médico.');
+        $foto     = self::fotoUrl($medico['foto'] ?? '');
+        $medicoId = (int)$medico['medico_id'];
+
+        $fechaParam = isset($_GET['fecha']) && is_string($_GET['fecha']) ? $_GET['fecha'] : null;
+        $semana     = RegistroMedicoModel::rangoSemana($fechaParam);
+        $errorCarga = null;
+        $datos      = null;
+        $semanas    = [];
+        try {
+            $datos   = RegistroMedicoModel::registroSemanal($medicoId, $semana['desde'], $semana['hasta']);
+            $semanas = RegistroMedicoModel::semanasConActividad($medicoId);
+        } catch (Throwable $e) {
+            error_log('registroSemanal: ' . $e->getMessage());
+            $errorCarga = 'No se pudo cargar el registro de esta semana. Inténtalo de nuevo; si persiste, avisa al administrador.';
+        }
+        require_once __DIR__ . '/../views/medico/registro_semanal.php';
+    }
+
+    /**
+     * FASE 3-A: historial clínico de un paciente para la ventana flotante de «Mis pacientes» (JSON).
+     * El médico sale SIEMPRE de la sesión; el paciente solo se acepta si ese médico ya tiene citas con él.
+     */
+    public static function historialPaciente() {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, private');
+        header('X-Content-Type-Options: nosniff');
+        $flags = JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
+
+        if (!isset($_SESSION['usuario_id']) || ($_SESSION['rol'] ?? '') !== 'medico') {
+            http_response_code(401);
+            echo json_encode(['ok' => false, 'error' => 'Tu sesión expiró. Vuelve a iniciar sesión.'], $flags);
+            exit();
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+            http_response_code(405);
+            echo json_encode(['ok' => false, 'error' => 'Método no permitido.'], $flags);
+            exit();
+        }
+        $pid = filter_var($_GET['paciente_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($pid === false || $pid === null) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'Paciente no válido.'], $flags);
+            exit();
+        }
+        try {
+            $h = RegistroMedicoModel::historialDePaciente((int)$_SESSION['usuario_id'], (int)$pid);
+        } catch (Throwable $e) {
+            error_log('historialPaciente: ' . $e->getMessage());
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'error' => 'No se pudo cargar el historial. Inténtalo de nuevo.'], $flags);
+            exit();
+        }
+        if ($h === null) {   // sin cita con ese paciente (o paciente inexistente): misma respuesta
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'error' => 'No tienes autorización para consultar el historial de este paciente.'], $flags);
+            exit();
+        }
+        echo json_encode(['ok' => true] + $h, $flags);
+        exit();
     }
 
     public static function perfil() {
@@ -249,29 +313,17 @@ if (!$citaProp || (int)$citaProp['medico_id'] !== (int)$_SESSION['usuario_id']) 
         $fotoActual = self::fotoUrl($medico['foto'] ?? '');
         require_once __DIR__ . '/../views/medico/mi-perfil.php';
     }
-public static function reportes() {
+    public static function reportes() {
         self::requireAuth('medico');
         require_once __DIR__ . '/../models/ReporteModel.php';
         require_once __DIR__ . '/../views/components/reporte_utils.php';
 
-        $uid      = $_SESSION['usuario_id'];
-        $medico   = MedicoModel::findByUsuarioId($uid);
+        $medico   = MedicoModel::findByUsuarioId($_SESSION['usuario_id']);
         $foto     = self::fotoUrl($medico['foto'] ?? '');
         $medicoId = $medico['medico_id'];
 
-        $fechaDesde = trim($_GET['fecha_desde'] ?? '');
-        $fechaHasta = trim($_GET['fecha_hasta'] ?? '');
-        $pacienteId = !empty($_GET['paciente_id']) ? (int)$_GET['paciente_id'] : null;
-
-        $historiales  = ReporteModel::historialParaReporte($medicoId, $fechaDesde, $fechaHasta, $pacienteId);
-        $estadisticas = ReporteModel::estadisticasMedico($medicoId, $fechaDesde, $fechaHasta);
-        $pacientes    = ReporteModel::pacientesParaFiltro($medicoId);
-
-        // Comparación con el periodo anterior (solo si hay Desde y Hasta)
-        $periodoAnt      = rep_periodo_anterior($fechaDesde, $fechaHasta);
-        $estadisticasAnt = $periodoAnt
-            ? ReporteModel::estadisticasMedico($medicoId, $periodoAnt[0], $periodoAnt[1])
-            : null;
+        extract(self::cargarReporte($medicoId));
+        $pacientes = ReporteModel::pacientesParaFiltro($medicoId);
 
         require_once __DIR__ . '/../views/medico/reportes.php';
     }
@@ -281,21 +333,10 @@ public static function reportes() {
         require_once __DIR__ . '/../models/ReporteModel.php';
         require_once __DIR__ . '/../views/components/reporte_utils.php';
 
-        $uid      = $_SESSION['usuario_id'];
-        $medico   = MedicoModel::findByUsuarioId($uid);
+        $medico   = MedicoModel::findByUsuarioId($_SESSION['usuario_id']);
         $medicoId = $medico['medico_id'];
 
-        $fechaDesde = trim($_GET['fecha_desde'] ?? '');
-        $fechaHasta = trim($_GET['fecha_hasta'] ?? '');
-        $pacienteId = !empty($_GET['paciente_id']) ? (int)$_GET['paciente_id'] : null;
-
-        $historiales  = ReporteModel::historialParaReporte($medicoId, $fechaDesde, $fechaHasta, $pacienteId);
-        $estadisticas = ReporteModel::estadisticasMedico($medicoId, $fechaDesde, $fechaHasta);
-
-        $periodoAnt      = rep_periodo_anterior($fechaDesde, $fechaHasta);
-        $estadisticasAnt = $periodoAnt
-            ? ReporteModel::estadisticasMedico($medicoId, $periodoAnt[0], $periodoAnt[1])
-            : null;
+        extract(self::cargarReporte($medicoId));
 
         $nombreMedico = 'Dr(a). ' . htmlspecialchars($medico['nombre'] . ' ' . $medico['apellido']);
         $especialidad = htmlspecialchars($medico['especialidad'] ?? '');
@@ -303,7 +344,35 @@ public static function reportes() {
         require_once __DIR__ . '/../views/medico/reporte_pdf.php';
         exit();
     }
-      private static function fotoUrl(?string $foto): string {
+
+    private static function cargarReporte($medicoId): array {
+        $fechaDesde  = trim($_GET['fecha_desde'] ?? '');
+        $fechaHasta  = trim($_GET['fecha_hasta'] ?? '');
+        $pacienteId  = !empty($_GET['paciente_id']) ? (int)$_GET['paciente_id'] : null;
+        $tipoSangre  = ReporteModel::tipoValido($_GET['tipo_sangre'] ?? '');
+        $compatibles = $tipoSangre !== '' && !empty($_GET['compatibles']);
+        $tipos       = $tipoSangre !== '' ? [$tipoSangre] : [];
+
+        $historiales  = ReporteModel::historialParaReporte($medicoId, $fechaDesde, $fechaHasta, $pacienteId, $tipos);
+        $estadisticas = ReporteModel::estadisticasMedico($medicoId, $fechaDesde, $fechaHasta, $tipos);
+        $tratamientos = ReporteModel::tratamientosResumen($medicoId, $fechaDesde, $fechaHasta, $tipos);
+        $porDia       = ReporteModel::citasPorDiaSemana($medicoId, $fechaDesde, $fechaHasta, $tipos);
+        $conteoSangre = ReporteModel::conteoSangrePacientes($medicoId);
+        $donantes     = $tipoSangre !== '' ? ReporteModel::pacientesPorSangre($medicoId, $tipoSangre, $compatibles) : [];
+
+        $periodoAnt      = rep_periodo_anterior($fechaDesde, $fechaHasta);
+        $estadisticasAnt = $periodoAnt
+            ? ReporteModel::estadisticasMedico($medicoId, $periodoAnt[0], $periodoAnt[1], $tipos)
+            : null;
+
+        return compact(
+            'fechaDesde', 'fechaHasta', 'pacienteId', 'tipoSangre', 'compatibles',
+            'historiales', 'estadisticas', 'tratamientos', 'porDia', 'conteoSangre',
+            'donantes', 'periodoAnt', 'estadisticasAnt'
+        );
+    }
+
+    private static function fotoUrl(?string $foto): string {
         $archivo = basename((string)$foto);
         if ($archivo !== '' && is_file(__DIR__ . '/../assets/img/' . $archivo)) {
             $base = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/\\');
@@ -320,7 +389,8 @@ public static function reportes() {
         $foto     = self::fotoUrl($medico['foto'] ?? '');
         $medicoId = (int)$medico['medico_id'];
 
-        $citas = CitaModel::citasPendientesAceptacion($medicoId);
+        $citas      = ReasignacionModel::pendientesDeMedico($medicoId);
+        $respondidas = ReasignacionModel::respondidasDeMedico($medicoId);
 
         $mensaje     = $_SESSION['msg_reasignacion']      ?? null;
         $mensajeTipo = $_SESSION['msg_reasignacion_tipo'] ?? 'info';
@@ -335,85 +405,21 @@ public static function reportes() {
             header('Location: index.php?controller=medico&action=citasPendientes');
             exit();
         }
+        $reasigId = (int)($_POST['reasignacion_id'] ?? 0);
+        $decision = (string)($_POST['decision'] ?? '');
+        $medicoId = (int)$_SESSION['usuario_id'];   // el receptor siempre es el médico con sesión: no se confía en el formulario
 
-        $citaId   = (int)($_POST['cita_id'] ?? 0);
-        $decision = $_POST['decision'] ?? '';
-        $uid      = (int)$_SESSION['usuario_id'];
-        $medico   = MedicoModel::findByUsuarioId($uid);
-        $medicoId = (int)($medico['medico_id'] ?? 0);
-
-        // Se lee antes de cambiar nada: después de aceptar/rechazar el médico de la cita puede ser otro.
-        $cita = $citaId > 0 ? CitaModel::findById($citaId) : null;
-        $quien   = 'Dr(a). ' . trim($_SESSION['nombre'] . ' ' . ($_SESSION['apellido'] ?? ''));
-        $cuando  = $cita ? date('d/m/Y', strtotime($cita['fecha'])) . ' a las ' . substr($cita['hora'], 0, 5) : '';
-        $paciente = $cita ? trim($cita['nombre'] . ' ' . $cita['apellido']) : '';
-        // Justificación que escribe el médico al rechazar (obligatoria, se le muestra al administrador)
-        $motivoRechazo = trim((string)($_POST['motivo'] ?? ''));
-        $motivoRechazo = preg_replace('/\s+/u', ' ', $motivoRechazo);
-        $motivoRechazo = mb_substr($motivoRechazo, 0, 255);
-        $antes    = '';
-        if ($cita && !empty($cita['medico_anterior_id'])) {
-            $ant   = UsuarioModel::findById((int)$cita['medico_anterior_id']);
-            $antes = $ant ? 'Dr(a). ' . trim($ant['nombre'] . ' ' . $ant['apellido']) : '';
-        }
-
-        if (!$cita || $medicoId <= 0) {
-            $_SESSION['msg_reasignacion']      = 'No se encontró la cita.';
-            $_SESSION['msg_reasignacion_tipo'] = 'danger';
+        if ($reasigId <= 0 || !in_array($decision, ['aceptar', 'rechazar'], true)) {
+            [$ok, $msg] = [false, 'Solicitud inválida.'];
         } elseif ($decision === 'aceptar') {
-            if (CitaModel::aceptarReasignacion($citaId, $medicoId)) {
-                $_SESSION['msg_reasignacion']      = 'Cita aceptada. Ya aparece en tu agenda.';
-                $_SESSION['msg_reasignacion_tipo'] = 'success';
-                NotificacionAdminModel::crear('Reasignación aceptada',
-                    "$quien ACEPTÓ la cita de $paciente del $cuando" . ($antes !== '' ? " (antes con $antes)." : '.'),
-                    'exito', $citaId);
-                self::avisarPaciente($cita['paciente_id'], 'Cita reasignada: confirmada',
-                    "Tu cita del $cuando será atendida por $quien. La fecha y la hora no cambian.", 'exito', $citaId);
-            } else {
-                $_SESSION['msg_reasignacion']      = 'No se pudo aceptar la cita (ya fue respondida o no es tuya).';
-                $_SESSION['msg_reasignacion_tipo'] = 'danger';
-            }
-        } elseif ($decision === 'rechazar' && mb_strlen($motivoRechazo) < 5) {
-            $_SESSION['msg_reasignacion']      = 'Para rechazar una cita debes escribir una justificación (mínimo 5 caracteres). La cita sigue pendiente.';
-            $_SESSION['msg_reasignacion_tipo'] = 'danger';
-        } elseif ($decision === 'rechazar') {
-            $res = CitaModel::rechazarReasignacion($citaId, $medicoId);
-            if ($res === 'devuelta') {
-                $_SESSION['msg_reasignacion']      = 'Cita rechazada. Volvió al médico que la tenía antes.';
-                $_SESSION['msg_reasignacion_tipo'] = 'warning';
-                NotificacionAdminModel::crear('Reasignación rechazada',
-                    "$quien RECHAZÓ la cita de $paciente del $cuando. La cita volvió a "
-                    . ($antes !== '' ? $antes : 'su médico original') . ". Puedes reasignarla a otro médico. "
-                    . "Justificación del médico: «$motivoRechazo»",
-                    'advertencia', $citaId);
-                self::avisarPaciente($cita['paciente_id'], 'Tu cita no cambió de médico',
-                    "El médico asignado no pudo tomar tu cita del $cuando. Se mantiene con tu médico original.", 'info', $citaId);
-            } elseif ($res === 'cancelada') {
-                $_SESSION['msg_reasignacion']      = 'Cita rechazada. El horario anterior ya no estaba libre, por lo que la cita quedó cancelada.';
-                $_SESSION['msg_reasignacion_tipo'] = 'warning';
-                NotificacionAdminModel::crear('Reasignación rechazada: cita cancelada',
-                    "$quien RECHAZÓ la cita de $paciente del $cuando y el horario anterior ya estaba ocupado, "
-                    . "por lo que la cita quedó CANCELADA. El paciente debe agendar una nueva. "
-                    . "Justificación del médico: «$motivoRechazo»",
-                    'peligro', $citaId);
-                self::avisarPaciente($cita['paciente_id'], 'Cita cancelada',
-                    "No fue posible mantener tu cita del $cuando. Por favor agenda una nueva cita.", 'peligro', $citaId);
-            } else {
-                $_SESSION['msg_reasignacion']      = 'No se pudo rechazar la cita (ya fue respondida o no es tuya).';
-                $_SESSION['msg_reasignacion_tipo'] = 'danger';
-            }
+            [$ok, $msg] = ReasignacionModel::aceptar($reasigId, $medicoId);
+        } else {
+            [$ok, $msg] = ReasignacionModel::rechazar($reasigId, $medicoId, (string)($_POST['motivo'] ?? ''));
         }
-
+        $_SESSION['msg_reasignacion']      = $msg;
+        $_SESSION['msg_reasignacion_tipo'] = $ok ? ($decision === 'aceptar' ? 'success' : 'warning') : 'danger';
         header('Location: index.php?controller=medico&action=citasPendientes');
         exit();
-    }
-
-    private static function avisarPaciente($pacienteId, string $titulo, string $mensaje, string $tipo, int $citaId): void {
-        try {
-            UsuarioModel::crearNotificacion($pacienteId, $titulo, $mensaje, $tipo, $citaId);
-        } catch (Throwable $e) {
-            error_log('avisarPaciente: ' . $e->getMessage());
-        }
     }
 
     private static function requireAuth(string $rol): void {

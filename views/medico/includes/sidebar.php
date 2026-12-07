@@ -6,15 +6,15 @@ $especialidad  = $medico['especialidad'] ?? 'Médico';
 $horario       = $medico['horario'] ?? '';
 $accionActual  = $_GET['action'] ?? 'index';
 
-// Citas reasignadas que esperan respuesta del médico (contador del menú)
+// Citas por aceptar (reasignadas) que esperan respuesta del médico (contador del menú)
 $pendReasignadas = 0;
 try {
-    if (!class_exists('CitaModel')) {
-        require_once __DIR__ . '/../../../models/CitaModel.php';
+    if (!class_exists('ReasignacionModel')) {
+        require_once __DIR__ . '/../../../models/ReasignacionModel.php';
     }
     $idMedicoMenu = (int)($medico['medico_id'] ?? $_SESSION['usuario_id'] ?? 0);
     if ($idMedicoMenu > 0) {
-        $pendReasignadas = CitaModel::contarPendientesAceptacion($idMedicoMenu);
+        $pendReasignadas = ReasignacionModel::contarPendientes($idMedicoMenu);
     }
 } catch (Throwable $e) {
     $pendReasignadas = 0;
@@ -65,7 +65,7 @@ $activo = function (array $acciones) use ($accionActual): string {
             <a class="nav-link menu-link<?= $activo(['citasPendientes', 'responderReasignacion']) ?>"
                href="index.php?controller=medico&action=citasPendientes">
                 <i class="bi bi-arrow-left-right"></i>
-                <span>Citas reasignadas</span>
+                <span>Citas por aceptar</span>
                 <?php if ($pendReasignadas > 0): ?>
                     <span class="badge rounded-pill bg-danger ms-auto"><?= (int)$pendReasignadas ?></span>
                 <?php endif; ?>
@@ -87,9 +87,9 @@ $activo = function (array $acciones) use ($accionActual): string {
         </li>
 
         <li class="nav-item">
-            <a class="nav-link menu-link<?= $activo(['historial']) ?>" href="index.php?controller=medico&action=historial">
-                <i class="bi bi-journal-medical"></i>
-                <span>Historial Clínico</span>
+            <a class="nav-link menu-link<?= $activo(['registroSemanal', 'historial']) ?>" href="index.php?controller=medico&action=registroSemanal">
+                <i class="bi bi-calendar-week"></i>
+                <span>Registro Semanal</span>
             </a>
         </li>
 

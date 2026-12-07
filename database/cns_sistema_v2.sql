@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 02-12-2026 a las 05:06:08
+-- Tiempo de generación: 06-12-2026 a las 15:42:32
 -- Versión del servidor: 10.4.32-MariaDB
 -- Versión de PHP: 8.2.12
 
@@ -353,7 +353,9 @@ CREATE TABLE `antecedente` (
 
 INSERT INTO `antecedente` (`id`, `paciente_id`, `tipo_antecedente_id`, `descripcion`) VALUES
 (1, 37, 1, 'dsdas'),
-(2, 37, 2, 'dsad');
+(3, 37, 1, 'poooo'),
+(2, 37, 2, 'dsad'),
+(4, 37, 2, 'prefacio');
 
 -- --------------------------------------------------------
 
@@ -384,7 +386,26 @@ INSERT INTO `auditoria` (`id`, `tabla`, `operacion`, `registro_id`, `datos_anter
 (3, 'usuario', 'UPDATE', '37', '{\"id\": 37, \"rol_id\": 1, \"ci\": \"8000037\", \"nombre\": \"Matías\", \"apellido\": \"Valero Fernández\", \"correo\": \"valerofernandezmatias@gmail.com\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"70000037\", \"fecha_nac\": \"1998-05-10\", \"direccion\": \"La Paz\", \"foto\": \"perfil_1792378569_6434.jpg\", \"estado\": 1}', '{\"id\": 37, \"rol_id\": 1, \"ci\": \"8000037\", \"nombre\": \"Matías\", \"apellido\": \"Valero Fernández\", \"correo\": \"valerofernandezmatias@gmail.com\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78885802\", \"fecha_nac\": \"1998-05-10\", \"direccion\": \"La Paz calle 7 ceja\", \"foto\": \"perfil_1792378569_6434.jpg\", \"estado\": 1}', 37, '::1', 'root@localhost', '2026-12-02 03:30:59'),
 (4, 'usuario', 'UPDATE', '55', '{\"id\": 55, \"rol_id\": 2, \"ci\": \"9100014\", \"nombre\": \"Rodrigo\", \"apellido\": \"Apaza Lazo\", \"correo\": \"rodrigo.apaza@cns.org.bo\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"72100014\", \"fecha_nac\": \"1985-04-03\", \"direccion\": \"La Paz\", \"foto\": null, \"estado\": 0}', '{\"id\": 55, \"rol_id\": 2, \"ci\": \"9100014\", \"nombre\": \"Rodrigo\", \"apellido\": \"Apaza Lazo\", \"correo\": \"rodrigo.apaza@cns.org.bo\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"72100014\", \"fecha_nac\": \"1985-04-03\", \"direccion\": \"La Paz\", \"foto\": null, \"estado\": 1}', 39, '::1', 'root@localhost', '2026-12-02 03:32:02'),
 (5, 'cita', 'INSERT', '23', NULL, '{\"id\": 23, \"paciente_id\": 37, \"medico_id\": 7, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-31\", \"hora\": \"10:00:00\", \"motivo\": \"assda\"}', 37, '::1', 'root@localhost', '2026-12-02 03:43:51'),
-(6, 'cita', 'UPDATE', '23', '{\"id\": 23, \"paciente_id\": 37, \"medico_id\": 7, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-31\", \"hora\": \"10:00:00\", \"motivo\": \"assda\"}', '{\"id\": 23, \"paciente_id\": 37, \"medico_id\": 7, \"recepcionista_id\": null, \"estado\": \"cancelada\", \"fecha\": \"2026-12-31\", \"hora\": \"10:00:00\", \"motivo\": \"assda\"}', 37, '::1', 'root@localhost', '2026-12-02 03:43:57');
+(6, 'cita', 'UPDATE', '23', '{\"id\": 23, \"paciente_id\": 37, \"medico_id\": 7, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-31\", \"hora\": \"10:00:00\", \"motivo\": \"assda\"}', '{\"id\": 23, \"paciente_id\": 37, \"medico_id\": 7, \"recepcionista_id\": null, \"estado\": \"cancelada\", \"fecha\": \"2026-12-31\", \"hora\": \"10:00:00\", \"motivo\": \"assda\"}', 37, '::1', 'root@localhost', '2026-12-02 03:43:57'),
+(7, 'usuario', 'INSERT', '57', NULL, '{\"id\": 57, \"rol_id\": 2, \"ci\": \"3642255\", \"nombre\": \"jonalem\", \"apellido\": \"flores poma\", \"correo\": \"jonalem@cns.org.bo\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"\", \"fecha_nac\": \"2026-12-02\", \"direccion\": \"\", \"foto\": null, \"estado\": 1}', 39, '::1', 'root@localhost', '2026-12-02 12:15:07'),
+(8, 'cita', 'INSERT', '24', NULL, '{\"id\": 24, \"paciente_id\": 37, \"medico_id\": 38, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-04\", \"hora\": \"14:00:00\", \"motivo\": \"dolor\"}', 37, '::1', 'root@localhost', '2026-12-02 12:24:38'),
+(9, 'cita', 'UPDATE', '24', '{\"id\": 24, \"paciente_id\": 37, \"medico_id\": 38, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-04\", \"hora\": \"14:00:00\", \"motivo\": \"dolor\"}', '{\"id\": 24, \"paciente_id\": 37, \"medico_id\": 57, \"recepcionista_id\": null, \"estado\": \"pendiente_aceptacion\", \"fecha\": \"2026-12-04\", \"hora\": \"14:00:00\", \"motivo\": \"dolor\"}', 39, '::1', 'root@localhost', '2026-12-02 12:25:22'),
+(10, 'cita', 'UPDATE', '24', '{\"id\": 24, \"paciente_id\": 37, \"medico_id\": 57, \"recepcionista_id\": null, \"estado\": \"pendiente_aceptacion\", \"fecha\": \"2026-12-04\", \"hora\": \"14:00:00\", \"motivo\": \"dolor\"}', '{\"id\": 24, \"paciente_id\": 37, \"medico_id\": 57, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-04\", \"hora\": \"14:00:00\", \"motivo\": \"dolor\"}', 57, '::1', 'root@localhost', '2026-12-02 12:25:49'),
+(11, 'cita', 'INSERT', '25', NULL, '{\"id\": 25, \"paciente_id\": 37, \"medico_id\": 38, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-02\", \"hora\": \"10:00:00\", \"motivo\": \"dolor\"}', 37, '::1', 'root@localhost', '2026-12-02 12:37:28'),
+(12, 'usuario', 'INSERT', '58', NULL, '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 1}', NULL, '::1', 'root@localhost', '2026-12-02 13:42:18'),
+(13, 'usuario', 'UPDATE', '58', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 1}', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 0}', 39, '::1', 'root@localhost', '2026-12-02 13:43:25'),
+(14, 'usuario', 'UPDATE', '58', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 0}', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 1}', 39, '::1', 'root@localhost', '2026-12-02 13:43:27'),
+(15, 'cita', 'UPDATE', '24', '{\"id\": 24, \"paciente_id\": 37, \"medico_id\": 57, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-04\", \"hora\": \"14:00:00\", \"motivo\": \"dolor\"}', '{\"id\": 24, \"paciente_id\": 37, \"medico_id\": 4, \"recepcionista_id\": null, \"estado\": \"pendiente_aceptacion\", \"fecha\": \"2026-12-04\", \"hora\": \"14:00:00\", \"motivo\": \"dolor\"}', 39, '::1', 'root@localhost', '2026-12-02 13:46:25'),
+(16, 'historial', 'INSERT', '10', NULL, '{\"id\": 10, \"cita_id\": 25, \"diagnostico\": \"oomom\", \"observacion\": \"omnijnj\", \"receta_texto\": \"500mg cada\", \"presion_sistolica\": 180, \"presion_diastolica\": 80, \"peso\": 300.00, \"talla\": 2.50}', 38, '::1', 'root@localhost', '2026-12-02 13:51:39'),
+(17, 'receta', 'INSERT', '2', NULL, '{\"id\": 2, \"historial_id\": 10, \"medicamento_id\": 2, \"medicamento\": \"antimiradas\"}', 38, '::1', 'root@localhost', '2026-12-02 13:51:39'),
+(18, 'cita', 'UPDATE', '25', '{\"id\": 25, \"paciente_id\": 37, \"medico_id\": 38, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-02\", \"hora\": \"10:00:00\", \"motivo\": \"dolor\"}', '{\"id\": 25, \"paciente_id\": 37, \"medico_id\": 38, \"recepcionista_id\": null, \"estado\": \"completada\", \"fecha\": \"2026-12-02\", \"hora\": \"10:00:00\", \"motivo\": \"dolor\"}', 38, '::1', 'root@localhost', '2026-12-02 13:51:39'),
+(19, 'usuario', 'UPDATE', '37', '{\"id\": 37, \"rol_id\": 1, \"ci\": \"8000037\", \"nombre\": \"Matías\", \"apellido\": \"Valero Fernández\", \"correo\": \"valerofernandezmatias@gmail.com\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78885802\", \"fecha_nac\": \"1998-05-10\", \"direccion\": \"La Paz calle 7 ceja\", \"foto\": \"perfil_1792378569_6434.jpg\", \"estado\": 1}', '{\"id\": 37, \"rol_id\": 1, \"ci\": \"8000037\", \"nombre\": \"Matías\", \"apellido\": \"Valero Fernández\", \"correo\": \"valerofernandezmatias@gmail.com\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"77777777\", \"fecha_nac\": \"1998-05-10\", \"direccion\": \"La Paz calle 7 ceja\", \"foto\": \"perfil_1792378569_6434.jpg\", \"estado\": 1}', 37, '::1', 'root@localhost', '2026-12-02 13:55:23'),
+(20, 'cita', 'INSERT', '26', NULL, '{\"id\": 26, \"paciente_id\": 37, \"medico_id\": 57, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-03\", \"hora\": \"08:00:00\", \"motivo\": \"revision genral\"}', 37, '::1', 'root@localhost', '2026-12-02 14:17:31'),
+(21, 'usuario', 'UPDATE', '58', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 1}', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 0}', 39, '::1', 'root@localhost', '2026-12-06 11:21:00'),
+(22, 'usuario', 'UPDATE', '58', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 0}', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 1}', 39, '::1', 'root@localhost', '2026-12-06 11:21:01'),
+(23, 'usuario', 'UPDATE', '58', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 1}', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 0}', 39, '::1', 'root@localhost', '2026-12-06 11:25:24'),
+(24, 'usuario', 'UPDATE', '58', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 0}', '{\"id\": 58, \"rol_id\": 1, \"ci\": \"856348255\", \"nombre\": \"abelanthonyamhtomyanthonyanthonyanthony\", \"apellido\": \"antononhyantonhyantonhy byron\", \"correo\": \"torrezpocoma@gmail.com.es.anthony.bolivia\", \"clave\": \"[PROTEGIDA]\", \"telefono\": \"78963542\", \"fecha_nac\": \"1916-12-21\", \"direccion\": \"Estrada Ligação, Casa\", \"foto\": null, \"estado\": 1}', 39, '::1', 'root@localhost', '2026-12-06 11:25:25'),
+(25, 'cita', 'UPDATE', '24', '{\"id\": 24, \"paciente_id\": 37, \"medico_id\": 4, \"recepcionista_id\": null, \"estado\": \"pendiente_aceptacion\", \"fecha\": \"2026-12-04\", \"hora\": \"14:00:00\", \"motivo\": \"dolor\"}', '{\"id\": 24, \"paciente_id\": 37, \"medico_id\": 57, \"recepcionista_id\": null, \"estado\": \"pendiente\", \"fecha\": \"2026-12-04\", \"hora\": \"14:00:00\", \"motivo\": \"dolor\"}', NULL, NULL, 'root@localhost', '2026-12-06 14:40:07');
 
 -- --------------------------------------------------------
 
@@ -432,7 +453,10 @@ INSERT INTO `cita` (`id`, `paciente_id`, `medico_id`, `medico_anterior_id`, `est
 (20, 9, 4, NULL, NULL, NULL, 1, '2026-10-14', '08:30:00', 'Control de glucosa', '2026-10-05 02:48:26'),
 (21, 37, 6, NULL, NULL, NULL, 1, '2026-10-21', '15:00:00', 'dasd', '2026-10-19 02:55:42'),
 (22, 37, 38, NULL, NULL, NULL, 3, '2026-10-20', '10:00:00', 'dfvssfdf', '2026-10-19 03:00:16'),
-(23, 37, 7, NULL, NULL, NULL, 4, '2026-12-31', '10:00:00', 'assda', '2026-12-02 03:43:51');
+(23, 37, 7, NULL, NULL, NULL, 4, '2026-12-31', '10:00:00', 'assda', '2026-12-02 03:43:51'),
+(24, 37, 57, NULL, NULL, NULL, 1, '2026-12-04', '14:00:00', 'dolor', '2026-12-02 12:24:38'),
+(25, 37, 38, NULL, NULL, NULL, 3, '2026-12-02', '10:00:00', 'dolor', '2026-12-02 12:37:28'),
+(26, 37, 57, NULL, NULL, NULL, 1, '2026-12-03', '08:00:00', 'revision genral', '2026-12-02 14:17:31');
 
 --
 -- Disparadores `cita`
@@ -601,7 +625,8 @@ INSERT INTO `historial` (`id`, `cita_id`, `diagnostico`, `observacion`, `receta_
 (6, 7, 'Gastritis aguda.', 'Dieta blanda, protector gástrico. Control en 3 semanas.', NULL, NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
 (7, 8, 'Hipertensión arterial controlada.', 'Mantener tratamiento actual. Dieta baja en sal.', NULL, NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
 (8, 10, 'Control ginecológico normal.', 'Se realiza Papanicolaou. Resultados en 15 días.', NULL, NULL, NULL, NULL, NULL, '2026-10-05 02:48:26'),
-(9, 22, 'dsad', 'asdda', NULL, NULL, NULL, 32.00, 2.40, '2026-10-19 03:01:17');
+(9, 22, 'dsad', 'asdda', NULL, NULL, NULL, 32.00, 2.40, '2026-10-19 03:01:17'),
+(10, 25, 'oomom', 'omnijnj', '500mg cada', 180, 80, 300.00, 2.50, '2026-12-02 13:51:39');
 
 --
 -- Disparadores `historial`
@@ -741,6 +766,7 @@ CREATE TABLE `medicamento` (
 --
 
 INSERT INTO `medicamento` (`id`, `nombre`) VALUES
+(2, 'antimiradas'),
 (1, 'dsad');
 
 -- --------------------------------------------------------
@@ -785,7 +811,8 @@ INSERT INTO `medico` (`usuario_id`, `especialidad_id`, `matricula`, `disponible`
 (53, 6, 'MP-3012', 1),
 (54, 7, 'MP-3013', 1),
 (55, 7, 'MP-3014', 1),
-(56, 3, '234', 1);
+(56, 3, '234', 1),
+(57, 1, '1234', 1);
 
 --
 -- Disparadores `medico`
@@ -833,7 +860,15 @@ INSERT INTO `notificacion` (`id`, `paciente_id`, `cita_id`, `tipo_notificacion_i
 (12, 37, 22, 2, 'Cita agendada', 'Tu cita fue registrada correctamente. Te esperamos puntualmente.', 0, '2026-10-19 03:00:16'),
 (13, 37, 22, 1, 'Diagnóstico disponible', 'El médico ha registrado tu diagnóstico. Puedes verlo en tu historial clínico.', 0, '2026-10-19 03:01:17'),
 (14, 37, 23, 2, 'Cita agendada', 'Tu cita fue registrada para el 31/12/2026 a las 10:00. Te esperamos puntualmente.', 0, '2026-12-02 03:43:51'),
-(15, 37, 23, 3, 'Cita cancelada', 'Cancelaste tu cita correctamente.', 0, '2026-12-02 03:43:57');
+(15, 37, 23, 3, 'Cita cancelada', 'Cancelaste tu cita correctamente.', 0, '2026-12-02 03:43:57'),
+(16, 37, 24, 2, 'Cita agendada', 'Tu cita fue registrada para el 04/12/2026 a las 14:00. Te esperamos puntualmente.', 0, '2026-12-02 12:24:38'),
+(17, 37, 24, 1, 'Cita reasignada', 'Tu cita del 04/12/2026 a las 14:00 fue reasignada a Dr(a). jonalem flores poma, quien debe aceptarla. La fecha y la hora no cambian; te avisaremos cuando responda.', 0, '2026-12-02 12:25:22'),
+(18, 37, 24, 2, 'Cita reasignada: confirmada', 'Tu cita del 04/12/2026 a las 14:00 será atendida por Dr(a). jonalem flores poma. La fecha y la hora no cambian.', 0, '2026-12-02 12:25:49'),
+(19, 37, 25, 2, 'Cita agendada', 'Tu cita fue registrada para el 02/12/2026 a las 10:00. Te esperamos puntualmente.', 0, '2026-12-02 12:37:28'),
+(20, 37, 25, 3, 'Tu cita necesita reprogramarse', 'Tu cita del 02/12/2026 a las 10:00 no podrá realizarse. Recepción te contactará para reprogramarla.', 0, '2026-12-02 13:45:05'),
+(23, 37, 24, 1, 'Cita reasignada', 'Tu cita del 04/12/2026 a las 14:00 fue reasignada a Dr(a). Andrés Vargas Rojas, quien debe aceptarla. La fecha y la hora no cambian; te avisaremos cuando responda.', 0, '2026-12-02 13:46:25'),
+(24, 37, 25, 1, 'Diagnóstico disponible', 'El médico ha registrado tu diagnóstico. Puedes verlo en tu historial clínico.', 0, '2026-12-02 13:51:39'),
+(25, 37, 26, 2, 'Cita agendada', 'Tu cita fue registrada para el 03/12/2026 a las 08:00. Te esperamos puntualmente.', 0, '2026-12-02 14:17:31');
 
 -- --------------------------------------------------------
 
@@ -850,6 +885,13 @@ CREATE TABLE `notificacion_admin` (
   `leida` tinyint(1) NOT NULL DEFAULT 0,
   `creado_en` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `notificacion_admin`
+--
+
+INSERT INTO `notificacion_admin` (`id`, `cita_id`, `tipo`, `titulo`, `mensaje`, `leida`, `creado_en`) VALUES
+(1, 24, 'exito', 'Reasignación aceptada', 'Dr(a). jonalem flores poma ACEPTÓ la cita de Matías Valero Fernández del 04/12/2026 a las 14:00 (antes con Dr(a). Anuar Vargas).', 1, '2026-12-02 12:25:49');
 
 -- --------------------------------------------------------
 
@@ -872,10 +914,12 @@ INSERT INTO `ocupacion` (`id`, `nombre`) VALUES
 (3, 'Comerciante'),
 (1, 'Contador'),
 (2, 'Docente'),
+(12, 'doctorenmedicinaindustrial y material de construcc'),
 (10, 'Empleado'),
 (6, 'Enfermera'),
 (8, 'Estudiante'),
 (7, 'Ingeniero'),
+(13, 'jfids'),
 (9, 'Jubilado');
 
 -- --------------------------------------------------------
@@ -911,7 +955,59 @@ INSERT INTO `paciente` (`usuario_id`, `tipo_sangre_id`, `ocupacion_id`) VALUES
 (34, NULL, 2),
 (35, NULL, 8),
 (36, NULL, 3),
-(37, 1, 8);
+(37, 8, 13),
+(58, NULL, 12);
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `reasignacion_cita`
+--
+
+CREATE TABLE `reasignacion_cita` (
+  `id` int(10) UNSIGNED NOT NULL,
+  `cita_id` int(10) UNSIGNED NOT NULL,
+  `ausencia_id` int(10) UNSIGNED DEFAULT NULL,
+  `medico_origen_id` int(10) UNSIGNED NOT NULL,
+  `medico_destino_id` int(10) UNSIGNED NOT NULL,
+  `estado` enum('pendiente_respuesta','aceptada','rechazada','cancelada') NOT NULL DEFAULT 'pendiente_respuesta',
+  `activa` tinyint(4) DEFAULT 1,
+  `justificacion` varchar(255) DEFAULT NULL,
+  `enviada_por` int(10) UNSIGNED DEFAULT NULL,
+  `creado_en` timestamp NOT NULL DEFAULT current_timestamp(),
+  `respondido_en` datetime DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `reasignacion_cita`
+--
+
+INSERT INTO `reasignacion_cita` (`id`, `cita_id`, `ausencia_id`, `medico_origen_id`, `medico_destino_id`, `estado`, `activa`, `justificacion`, `enviada_por`, `creado_en`, `respondido_en`) VALUES
+(1, 24, NULL, 57, 4, 'pendiente_respuesta', 1, NULL, NULL, '2026-12-06 14:40:07', NULL);
+
+--
+-- Disparadores `reasignacion_cita`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_reasig_aud_insert` AFTER INSERT ON `reasignacion_cita` FOR EACH ROW BEGIN
+    CALL sp_registrar_auditoria('reasignacion_cita', 'INSERT', NEW.id, NULL,
+        JSON_OBJECT('id', NEW.id, 'cita_id', NEW.cita_id, 'ausencia_id', NEW.ausencia_id,
+                    'origen', NEW.medico_origen_id, 'destino', NEW.medico_destino_id,
+                    'estado', NEW.estado, 'enviada_por', NEW.enviada_por));
+END
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE TRIGGER `trg_reasig_aud_update` AFTER UPDATE ON `reasignacion_cita` FOR EACH ROW BEGIN
+    IF NOT (OLD.estado <=> NEW.estado AND OLD.justificacion <=> NEW.justificacion) THEN
+        CALL sp_registrar_auditoria('reasignacion_cita', 'UPDATE', NEW.id,
+            JSON_OBJECT('id', OLD.id, 'estado', OLD.estado, 'justificacion', OLD.justificacion),
+            JSON_OBJECT('id', NEW.id, 'cita_id', NEW.cita_id, 'origen', NEW.medico_origen_id,
+                        'destino', NEW.medico_destino_id, 'estado', NEW.estado, 'justificacion', NEW.justificacion));
+    END IF;
+END
+$$
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -952,7 +1048,8 @@ CREATE TABLE `receta` (
 --
 
 INSERT INTO `receta` (`id`, `historial_id`, `medicamento_id`) VALUES
-(1, 9, 1);
+(1, 9, 1),
+(2, 10, 2);
 
 --
 -- Disparadores `receta`
@@ -1025,31 +1122,32 @@ CREATE TABLE `resumen_medico` (
 --
 
 INSERT INTO `resumen_medico` (`medico_id`, `total_citas`, `pendientes`, `confirmadas`, `completadas`, `canceladas`, `ultima_actualizacion`) VALUES
-(4, 5, 2, 1, 2, 0, '2026-12-02 01:15:31'),
-(5, 4, 1, 1, 1, 1, '2026-12-02 01:15:31'),
-(6, 5, 2, 1, 2, 0, '2026-12-02 01:15:31'),
-(7, 4, 0, 1, 2, 1, '2026-12-02 03:43:57'),
-(8, 3, 2, 0, 1, 0, '2026-12-02 01:15:31'),
-(29, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(30, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(31, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(32, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(38, 1, 0, 0, 1, 0, '2026-12-02 01:15:31'),
-(42, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(43, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(44, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(45, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(46, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(47, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(48, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(49, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(50, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(51, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(52, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(53, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(54, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(55, 0, 0, 0, 0, 0, '2026-12-02 01:15:31'),
-(56, 0, 0, 0, 0, 0, '2026-12-02 03:18:25');
+(4, 5, 2, 1, 2, 0, '2026-12-06 14:40:07'),
+(5, 4, 1, 1, 1, 1, '2026-12-02 13:45:51'),
+(6, 5, 2, 1, 2, 0, '2026-12-02 13:45:51'),
+(7, 4, 0, 1, 2, 1, '2026-12-02 13:45:51'),
+(8, 3, 2, 0, 1, 0, '2026-12-02 13:45:51'),
+(29, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(30, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(31, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(32, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(38, 2, 0, 0, 2, 0, '2026-12-02 13:51:39'),
+(42, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(43, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(44, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(45, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(46, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(47, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(48, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(49, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(50, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(51, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(52, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(53, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(54, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(55, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(56, 0, 0, 0, 0, 0, '2026-12-02 13:45:51'),
+(57, 2, 2, 0, 0, 0, '2026-12-06 14:40:07');
 
 -- --------------------------------------------------------
 
@@ -1140,6 +1238,14 @@ CREATE TABLE `solicitud_horario` (
   `creado_en` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- Volcado de datos para la tabla `solicitud_horario`
+--
+
+INSERT INTO `solicitud_horario` (`id`, `medico_id`, `tipo`, `fecha_inicio`, `fecha_fin`, `dia_semana`, `hora_inicio`, `hora_fin`, `categoria`, `detalle`, `urgente`, `estado`, `respuesta`, `revisado_por`, `revisado_en`, `creado_en`) VALUES
+(1, 38, 'ausencia', '2026-12-04', '2026-12-05', NULL, NULL, NULL, 'otro', 'cumple de ni ninpo', 1, 'aprobada', NULL, 39, '2026-12-02 09:45:31', '2026-12-02 12:33:57'),
+(2, 38, 'ausencia', '2026-12-02', '2026-12-02', NULL, NULL, NULL, 'otro', 'hola mundo', 1, 'aprobada', NULL, 39, '2026-12-02 09:45:05', '2026-12-02 12:59:47');
+
 -- --------------------------------------------------------
 
 --
@@ -1225,6 +1331,13 @@ CREATE TABLE `tratamiento` (
   `creado_en` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+--
+-- Volcado de datos para la tabla `tratamiento`
+--
+
+INSERT INTO `tratamiento` (`id`, `paciente_id`, `medico_id`, `cita_id`, `descripcion`, `fecha_inicio`, `fecha_fin_prevista`, `proximo_control`, `estado`, `motivo_cierre`, `creado_en`) VALUES
+(1, 37, 38, 25, 'seguir', '2026-12-02', '2027-01-02', '2030-08-23', 'activo', NULL, '2026-12-02 13:51:39');
+
 -- --------------------------------------------------------
 
 --
@@ -1287,7 +1400,7 @@ INSERT INTO `usuario` (`id`, `rol_id`, `ci`, `nombre`, `ap_paterno`, `ap_materno
 (34, 1, '7000034', 'Paciente', 'Dos', 'Prueba', 'paciente2@gmail.com', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '70000034', '1985-05-20', 'Calle de Prueba Nº 2, La Paz', NULL, 1, '2026-10-05 02:52:25'),
 (35, 1, '7000035', 'Paciente', 'Tres', 'Prueba', 'paciente3@gmail.com', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '70000035', '2000-09-10', 'Calle de Prueba Nº 3, La Paz', NULL, 1, '2026-10-05 02:52:25'),
 (36, 1, '7000036', 'Paciente', 'Cuatro', 'Prueba', 'paciente4@gmail.com', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '70000036', '1975-12-01', 'Calle de Prueba Nº 4, La Paz', NULL, 1, '2026-10-05 02:52:25'),
-(37, 1, '8000037', 'Matías', 'Valero', 'Fernández', 'valerofernandezmatias@gmail.com', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '78885802', '1998-05-10', 'La Paz calle 7 ceja', 'perfil_1792378569_6434.jpg', 1, '2026-10-19 04:00:00'),
+(37, 1, '8000037', 'Matías', 'Valero', 'Fernández', 'valerofernandezmatias@gmail.com', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '77777777', '1998-05-10', 'La Paz calle 7 ceja', 'perfil_1792378569_6434.jpg', 1, '2026-10-19 04:00:00'),
 (38, 2, '8000038', 'Anuar', 'Vargas', NULL, 'anuar.vargas@cns.org.bo', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '70000038', '1985-03-12', 'La Paz', NULL, 1, '2026-10-19 04:00:00'),
 (39, 4, '8000039', 'Matías', 'Valero', NULL, 'matias.valero@cns.com', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '70000039', '1990-01-20', 'La Paz', NULL, 1, '2026-10-19 04:00:00'),
 (40, 3, '8000040', 'Sofía', 'Loayza', NULL, 'sofia.loayza@cns.rec.bo', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '70000040', '1995-08-15', 'La Paz', NULL, 1, '2026-10-19 04:00:00'),
@@ -1306,7 +1419,9 @@ INSERT INTO `usuario` (`id`, `rol_id`, `ci`, `nombre`, `ap_paterno`, `ap_materno
 (53, 2, '9100012', 'Jorge', 'Salinas', 'Pinto', 'jorge.salinas@cns.org.bo', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '72100012', '1976-08-13', 'La Paz', NULL, 1, '2026-10-19 03:04:37'),
 (54, 2, '9100013', 'Camila', 'Orellana', 'Soria', 'camila.orellana@cns.org.bo', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '72100013', '1989-12-21', 'La Paz', NULL, 1, '2026-10-19 03:04:37'),
 (55, 2, '9100014', 'Rodrigo', 'Apaza', 'Lazo', 'rodrigo.apaza@cns.org.bo', '$2y$10$./ABCDEFGHIJKLMNOPQRSOP7dl9Dbl9Ni05dO7mWijVg5wepwXZh2', '72100014', '1985-04-03', 'La Paz', NULL, 1, '2026-10-19 03:04:37'),
-(56, 2, '24324', 'dsads', 'dasdas', 'dassa', 'dsads.dasdas@cns.org.bo', '$2y$10$ffEX3Uw68baJdbpPfrcWjux25uAG73BZtbmVbuS1Li.GiTec.mFlC', '', '2026-12-01', '', NULL, 1, '2026-12-02 03:18:25');
+(56, 2, '24324', 'dsads', 'dasdas', 'dassa', 'dsads.dasdas@cns.org.bo', '$2y$10$ffEX3Uw68baJdbpPfrcWjux25uAG73BZtbmVbuS1Li.GiTec.mFlC', '', '2026-12-01', '', NULL, 1, '2026-12-02 03:18:25'),
+(57, 2, '3642255', 'jonalem', 'flores', 'poma', 'jonalem@cns.org.bo', '$2y$10$vo31XWXpNaCWiWVL4KFC1OOg4Co1VmZqu.lU.v4pZG7g.ZeWwnSQe', '', '2026-12-02', '', NULL, 1, '2026-12-02 12:15:07'),
+(58, 1, '856348255', 'abelanthonyamhtomyanthonyanthonyanthony', 'antononhyantonhyantonhy', 'byron', 'torrezpocoma@gmail.com.es.anthony.bolivia', '$2y$10$sKTjKOgH/5sJrzZd8/AP6.VuPB0SLZWNuN1Y6J3cbyzDdRGsmzgi2', '78963542', '1916-12-21', 'Estrada Ligação, Casa', NULL, 1, '2026-12-02 13:42:18');
 
 --
 -- Disparadores `usuario`
@@ -1825,6 +1940,16 @@ ALTER TABLE `paciente`
   ADD KEY `idx_paciente_ocupacion` (`ocupacion_id`);
 
 --
+-- Indices de la tabla `reasignacion_cita`
+--
+ALTER TABLE `reasignacion_cita`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_reasig_activa` (`cita_id`,`activa`),
+  ADD KEY `idx_reasig_destino` (`medico_destino_id`,`estado`),
+  ADD KEY `idx_reasig_ausencia` (`ausencia_id`),
+  ADD KEY `fk_reasig_origen` (`medico_origen_id`);
+
+--
 -- Indices de la tabla `recepcionista`
 --
 ALTER TABLE `recepcionista`
@@ -1881,7 +2006,8 @@ ALTER TABLE `seguro`
 ALTER TABLE `solicitud_horario`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_sol_medico` (`medico_id`,`estado`),
-  ADD KEY `idx_sol_estado` (`estado`,`creado_en`);
+  ADD KEY `idx_sol_estado` (`estado`,`creado_en`),
+  ADD KEY `idx_sol_ausencia` (`medico_id`,`tipo`,`estado`,`fecha_inicio`,`fecha_fin`);
 
 --
 -- Indices de la tabla `tipo_antecedente`
@@ -1910,7 +2036,8 @@ ALTER TABLE `tipo_sangre`
 ALTER TABLE `tratamiento`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_trat_paciente` (`paciente_id`,`estado`),
-  ADD KEY `idx_trat_medico` (`medico_id`);
+  ADD KEY `idx_trat_medico` (`medico_id`),
+  ADD KEY `idx_trat_cita` (`cita_id`);
 
 --
 -- Indices de la tabla `usuario`
@@ -1930,19 +2057,19 @@ ALTER TABLE `usuario`
 -- AUTO_INCREMENT de la tabla `antecedente`
 --
 ALTER TABLE `antecedente`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- AUTO_INCREMENT de la tabla `auditoria`
 --
 ALTER TABLE `auditoria`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=26;
 
 --
 -- AUTO_INCREMENT de la tabla `cita`
 --
 ALTER TABLE `cita`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=24;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=27;
 
 --
 -- AUTO_INCREMENT de la tabla `empresa`
@@ -1966,7 +2093,7 @@ ALTER TABLE `estado_cita`
 -- AUTO_INCREMENT de la tabla `historial`
 --
 ALTER TABLE `historial`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
 
 --
 -- AUTO_INCREMENT de la tabla `horario_medico`
@@ -1978,31 +2105,37 @@ ALTER TABLE `horario_medico`
 -- AUTO_INCREMENT de la tabla `medicamento`
 --
 ALTER TABLE `medicamento`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT de la tabla `notificacion`
 --
 ALTER TABLE `notificacion`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=16;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=26;
 
 --
 -- AUTO_INCREMENT de la tabla `notificacion_admin`
 --
 ALTER TABLE `notificacion_admin`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT de la tabla `ocupacion`
 --
 ALTER TABLE `ocupacion`
-  MODIFY `id` smallint(5) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
+  MODIFY `id` smallint(5) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
+
+--
+-- AUTO_INCREMENT de la tabla `reasignacion_cita`
+--
+ALTER TABLE `reasignacion_cita`
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT de la tabla `receta`
 --
 ALTER TABLE `receta`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT de la tabla `recuperacion_clave`
@@ -2032,7 +2165,7 @@ ALTER TABLE `seguro`
 -- AUTO_INCREMENT de la tabla `solicitud_horario`
 --
 ALTER TABLE `solicitud_horario`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT de la tabla `tipo_antecedente`
@@ -2056,13 +2189,13 @@ ALTER TABLE `tipo_sangre`
 -- AUTO_INCREMENT de la tabla `tratamiento`
 --
 ALTER TABLE `tratamiento`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT de la tabla `usuario`
 --
 ALTER TABLE `usuario`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=57;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=59;
 
 --
 -- Restricciones para tablas volcadas
@@ -2124,6 +2257,15 @@ ALTER TABLE `paciente`
   ADD CONSTRAINT `fk_paciente_ocupacion` FOREIGN KEY (`ocupacion_id`) REFERENCES `ocupacion` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_paciente_tipo_sangre` FOREIGN KEY (`tipo_sangre_id`) REFERENCES `tipo_sangre` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_paciente_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Filtros para la tabla `reasignacion_cita`
+--
+ALTER TABLE `reasignacion_cita`
+  ADD CONSTRAINT `fk_reasig_ausencia` FOREIGN KEY (`ausencia_id`) REFERENCES `solicitud_horario` (`id`) ON DELETE SET NULL,
+  ADD CONSTRAINT `fk_reasig_cita` FOREIGN KEY (`cita_id`) REFERENCES `cita` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_reasig_destino` FOREIGN KEY (`medico_destino_id`) REFERENCES `usuario` (`id`),
+  ADD CONSTRAINT `fk_reasig_origen` FOREIGN KEY (`medico_origen_id`) REFERENCES `usuario` (`id`);
 
 --
 -- Filtros para la tabla `recepcionista`

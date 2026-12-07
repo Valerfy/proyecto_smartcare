@@ -4,9 +4,9 @@ require_once __DIR__ . '/../models/SolicitudHorarioModel.php';
 require_once __DIR__ . '/../models/UsuarioModel.php';
 require_once __DIR__ . '/../models/MedicoModel.php';
 require_once __DIR__ . '/../models/AuditoriaModel.php';
-require_once __DIR__ . '/../models/ProcedimientoModel.php';
 require_once __DIR__ . '/../models/OptimizacionModel.php';
 require_once __DIR__ . '/../models/NotificacionAdminModel.php';
+require_once __DIR__ . '/../models/ReasignacionModel.php';
 
 class AdminController {
 
@@ -29,11 +29,20 @@ class AdminController {
             }
         }
 
-        if (isset($_GET['toggle'])) {
-            $u = UsuarioModel::findById((int)$_GET['toggle']);
-            if ($u) {
+        // Cambiar el estado de una cuenta modifica datos: solo por POST (un enlace GET podría dispararse sin querer).
+        // Y el administrador no puede desactivar su propia cuenta (se quedaría sin acceso).
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle'])) {
+            $objetivo = (int)$_POST['toggle'];
+            $msg = '';
+            if ($objetivo === (int)$_SESSION['usuario_id']) {
+                $msg = 'No puedes desactivar tu propia cuenta de administrador.';
+            } elseif ($u = UsuarioModel::findById($objetivo)) {
                 UsuarioModel::cambiarEstado($u['id'], $u['estado'] ? 0 : 1);
             }
+            header('Location: index.php?controller=admin&action=index' . ($msg !== '' ? '&msg=' . urlencode($msg) : ''));
+            exit();
+        }
+        if (isset($_GET['toggle'])) {   // enlaces antiguos: ya no ejecutan nada
             header('Location: index.php?controller=admin&action=index');
             exit();
         }
@@ -78,37 +87,15 @@ class AdminController {
         require_once __DIR__ . '/../views/admin/auditoria.php';
     }
 
+    /**
+     * Fase 4: el apartado «Procedimientos y triggers» se retiró de la interfaz.
+     * Los procedimientos almacenados y triggers siguen existiendo y funcionando en la BD.
+     * Esta acción solo redirige para que marcadores antiguos no den error.
+     */
     public function procedimientos() {
         $this->requireAuth();
-        [$userData, $fotoActual] = $this->datosAdmin();
-        $seccion = 'procedimientos';
-
-        $f = [
-            'desde'     => $this->fechaParam('desde'),
-            'hasta'     => $this->fechaParam('hasta'),
-            'medico_id' => (int)$this->param('medico_id'),
-            'estado'    => $this->param('estado'),
-        ];
-        if (!in_array($f['estado'], ProcedimientoModel::ESTADOS_CITA, true)) {
-            $f['estado'] = '';
-        }
-
-        $ejecutado = isset($_GET['reporte']);
-        $reporte   = $ejecutado
-            ? ProcedimientoModel::reporteCitas(
-                $f['desde'] ?: null, $f['hasta'] ?: null,
-                $f['medico_id'] > 0 ? $f['medico_id'] : null, $f['estado'] ?: null)
-            : [];
-
-        $resumen        = ProcedimientoModel::resumenSistema();
-        $procedimientos = ProcedimientoModel::procedimientos();
-        $triggers       = ProcedimientoModel::triggers();
-        $medicos        = array_values(array_filter(
-            UsuarioModel::listar(),
-            function ($u) { return $u['rol'] === 'medico'; }
-        ));
-
-        require_once __DIR__ . '/../views/admin/procedimientos.php';
+        header('Location: index.php?controller=admin&action=index');
+        exit();
     }
 
     public function optimizacion() {
@@ -139,8 +126,9 @@ class AdminController {
     $seccion = 'solicitudes';
     $solicitudes = SolicitudHorarioModel::paraRevision();
     foreach ($solicitudes as &$s) {
-        $s['afectadas'] = ($s['tipo'] === 'ausencia' && $s['estado'] === 'pendiente')
-            ? SolicitudHorarioModel::citasAfectadas((int)$s['medico_id'], $s['fecha_inicio'], $s['fecha_fin'])
+        // Citas que el médico tiene en el rango: se conservan (no se cancelan) para reasignarlas después.
+        $s['afectadas'] = ($s['tipo'] === 'ausencia' && in_array($s['estado'], ['pendiente', 'aprobada'], true))
+            ? SolicitudHorarioModel::citasAfectadas((int)$s['medico_id'], max($s['fecha_inicio'], date('Y-m-d')), $s['fecha_fin'])
             : [];
     }
     unset($s);
@@ -155,69 +143,82 @@ public function resolverSolicitud() {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $e = SolicitudHorarioModel::resolver((int)($_POST['id'] ?? 0), (int)$_SESSION['usuario_id'],
                                              ($_POST['decision'] ?? '') === 'aprobar', (string)($_POST['respuesta'] ?? ''));
-        if ($e) $_SESSION['sol_error'] = $e; else $_SESSION['sol_ok'] = 'Solicitud resuelta.';
+        $aprobo = ($_POST['decision'] ?? '') === 'aprobar';
+        if ($e) $_SESSION['sol_error'] = $e;
+        else    $_SESSION['sol_ok'] = $aprobo
+                    ? 'Ausencia aprobada: el horario del médico queda INACTIVO solo en esas fechas. Sus citas se conservaron para reasignarlas.'
+                    : 'Solicitud rechazada. El horario del médico no cambió.';
     }
     header('Location: index.php?controller=admin&action=solicitudesHorario'); exit();
 }
 
     public function reasignar() {
-        $this->requireAuth();
+        $this->requireAuth();   // solo administración inicia o retira reasignaciones
         require_once __DIR__ . '/../models/CitaModel.php';
         [$userData, $fotoActual] = $this->datosAdmin();
         $seccion = 'reasignar';
+        $adminId = (int)$_SESSION['usuario_id'];
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $origenId = (int)($_POST['origen'] ?? 0);
-            $nuevos   = is_array($_POST['nuevo'] ?? null) ? $_POST['nuevo'] : [];
-            $ok = $fallo = 0;
-            foreach ($nuevos as $citaId => $nuevoId) {
-                $citaId = (int)$citaId; $nuevoId = (int)$nuevoId;
-                if ($citaId <= 0 || $nuevoId <= 0) continue;             // "No mover"
-                $cita = CitaModel::findById($citaId);
-                if (!$cita || (int)$cita['medico_id'] !== $origenId || $nuevoId === $origenId) { $fallo++; continue; }
-                if (CitaModel::reasignar($citaId, $nuevoId) === 'ok') {
-                    $ok++;
-                    $nm = UsuarioModel::findById($nuevoId);
-                    // Solo se avisa al paciente (la tabla de notificaciones es de pacientes).
-                    // El médico nuevo ve la cita en "Citas reasignadas", con un contador en su menú.
-                    try {
-                        UsuarioModel::crearNotificacion(
-                            $cita['paciente_id'],
-                            'Cita reasignada',
-                            'Tu cita del ' . date('d/m/Y', strtotime($cita['fecha'])) . ' a las ' . substr($cita['hora'], 0, 5)
-                            . ' fue reasignada a Dr(a). ' . ($nm ? $nm['nombre'] . ' ' . $nm['apellido'] : '')
-                            . ', quien debe aceptarla. La fecha y la hora no cambian; te avisaremos cuando responda.',
-                            'info', $citaId
-                        );
-                    } catch (Throwable $e) {
-                        error_log('Notificación reasignación: ' . $e->getMessage());
+            $ausenciaId = (int)($_POST['ausencia'] ?? 0);
+            $origenId   = (int)($_POST['origen'] ?? 0);
+            $volver     = $ausenciaId > 0 ? "&ausencia=$ausenciaId" : "&origen=$origenId"
+                        . '&desde=' . urlencode((string)($_POST['desde'] ?? '')) . '&hasta=' . urlencode((string)($_POST['hasta'] ?? ''));
+            $msgs = [];
+
+            if (($_POST['accion'] ?? 'enviar') === 'retirar') {
+                [$okR, $txt] = ReasignacionModel::retirar((int)($_POST['reasignacion_id'] ?? 0), $adminId);
+                $msgs[] = [$okR ? 'success' : 'danger', $txt];
+            } else {
+                $nuevos = is_array($_POST['nuevo'] ?? null) ? $_POST['nuevo'] : [];
+                $ok = 0;
+                foreach ($nuevos as $citaId => $nuevoId) {
+                    $citaId = (int)$citaId; $nuevoId = (int)$nuevoId;
+                    if ($citaId <= 0 || $nuevoId <= 0) continue;                 // "No mover"
+                    if ($ausenciaId <= 0) {                                     // modo manual: la cita debe ser del médico indicado
+                        $cita = CitaModel::findById($citaId);
+                        if (!$cita || (int)$cita['medico_id'] !== $origenId) { $msgs[] = ['danger', "Cita #$citaId: no pertenece al médico seleccionado."]; continue; }
                     }
-                } else {
-                    $fallo++;
+                    [$okE, $txt] = ReasignacionModel::enviar($citaId, $nuevoId, $adminId, $ausenciaId > 0 ? $ausenciaId : null);
+                    if ($okE) $ok++; else $msgs[] = ['warning', "Cita #$citaId: $txt"];
                 }
+                array_unshift($msgs, [$ok > 0 ? 'success' : 'info', $ok > 0
+                    ? "Solicitudes enviadas: $ok. Cada médico debe aceptar o rechazar desde «Citas por aceptar»; hasta entonces la cita sigue con su médico actual."
+                    : 'No se envió ninguna solicitud.']);
             }
-            header("Location: index.php?controller=admin&action=reasignar&origen=$origenId&ok=$ok&fallo=$fallo");
+            $_SESSION['reasig_msgs'] = $msgs;
+            header("Location: index.php?controller=admin&action=reasignar$volver");
             exit();
         }
 
-        $medicos  = array_values(array_filter(UsuarioModel::listar(), function ($u) { return $u['rol'] === 'medico'; }));
-        $origenId = (int)$this->param('origen');
-        $desde    = $this->fechaParam('desde') ?: date('Y-m-d');
-        $hasta    = $this->fechaParam('hasta') ?: date('Y-m-d', strtotime('+30 days'));
-        $ok       = isset($_GET['ok'])    ? (int)$_GET['ok']    : null;
-        $fallo    = isset($_GET['fallo']) ? (int)$_GET['fallo'] : 0;
+        $mensajes = $_SESSION['reasig_msgs'] ?? [];
+        unset($_SESSION['reasig_msgs']);
 
-        $citas = [];
-        if ($origenId > 0) {
-            $citas = CitaModel::futurasDeMedico($origenId, $desde, $hasta);
-            foreach ($citas as &$c) {
-                $c['candidatos'] = CitaModel::medicosReemplazo((int)$c['id']);
+        $medicos    = array_values(array_filter(UsuarioModel::listar(), function ($u) { return $u['rol'] === 'medico'; }));
+        $ausenciaId = (int)$this->param('ausencia');
+        $origenId   = (int)$this->param('origen');
+        $desde      = $this->fechaParam('desde') ?: date('Y-m-d');
+        $hasta      = $this->fechaParam('hasta') ?: date('Y-m-d', strtotime('+30 days'));
+
+        $ausencia = null;
+        $citas    = [];
+        if ($ausenciaId > 0) {
+            // Todo sale de la solicitud aprobada: médico, especialidad, fechas y citas. No se vuelve a pedir nada.
+            $ausencia = ReasignacionModel::ausenciaPorId($ausenciaId);
+            if ($ausencia) {
+                $origenId = (int)$ausencia['medico_id'];
+                $citas    = ReasignacionModel::citasDeAusencia($ausencia);
+            } else {
+                $mensajes[] = ['danger', 'La ausencia indicada no existe o no está aprobada.'];
+                $ausenciaId = 0;
             }
-            unset($c);
+        } elseif ($origenId > 0) {
+            $citas = ReasignacionModel::enriquecer(CitaModel::futurasDeMedico($origenId, $desde, $hasta));
         }
 
-        $pendientesAceptacion = CitaModel::reasignacionesPendientes();
-        $notificaciones       = NotificacionAdminModel::recientes(15);
+        $ausenciasVigentes = ReasignacionModel::ausenciasVigentes();
+        $respuestas        = ReasignacionModel::respuestasAdmin(40);
+        $notificaciones    = NotificacionAdminModel::recientes(15);
 
         require_once __DIR__ . '/../views/admin/reasignar.php';
     }

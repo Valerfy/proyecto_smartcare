@@ -213,7 +213,7 @@ Archivo: `database/procedimientos_triggers.sql` (importar después de `cns_siste
 | Módulo | Ruta | Muestra |
 |---|---|---|
 | Auditoría | `index.php?controller=admin&action=auditoria` | Bitácora con filtros por tabla, operación, usuario y fechas, y detalle de campos cambiados |
-| Procedimientos y Triggers | `index.php?controller=admin&action=procedimientos` | Reporte y resumen vía `CALL sp_...`, y catálogo de procedimientos y triggers existentes en el gestor |
+| ~~Procedimientos y Triggers~~ | _(retirado de la interfaz en la Fase 4)_ | Los procedimientos almacenados y triggers siguen en la base de datos y funcionando; solo se quitó la pantalla. La URL antigua redirige a Usuarios. |
 | Optimización | `index.php?controller=admin&action=optimizacion` | Resumen mantenido por triggers, verificación de consistencia, botón Recalcular, prueba de rendimiento con `EXPLAIN` e índices |
 
 ---

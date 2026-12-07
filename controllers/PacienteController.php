@@ -4,6 +4,7 @@ require_once __DIR__ . '/../models/UsuarioModel.php';
 require_once __DIR__ . '/../models/CitaModel.php';
 require_once __DIR__ . '/../models/HistorialModel.php';
 require_once __DIR__ . '/../models/MedicoModel.php';
+require_once __DIR__ . '/../models/SolicitudHorarioModel.php';
 
 class PacienteController {
 
@@ -66,9 +67,10 @@ class PacienteController {
                 case 'paciente_ocupado':  $error = 'Ya tienes otra cita a esa misma fecha y hora.'; break;
                 case 'paciente_invalido': $error = 'Tu cuenta no tiene perfil de paciente. Contacta a recepción.'; break;
                 case 'medico_invalido':   $error = 'El médico seleccionado ya no está disponible.'; break;
+                case 'medico_ausente':    $error = 'El médico no atiende en esa fecha. Por favor elige otra.'; break;
                 default:
-                    $error = 'No se pudo registrar la cita (' . CitaModel::$ultimoResultado . ')'
-                           . (CitaModel::$ultimoDetalle !== '' ? ': ' . CitaModel::$ultimoDetalle : '') . '.';
+                    // El detalle técnico ya quedó en el registro de errores (CitaModel::agendar); no se muestra al usuario.
+                    $error = 'No se pudo registrar la cita. Inténtalo de nuevo o elige otro horario.';
             }
         }
     }
@@ -76,6 +78,9 @@ class PacienteController {
     $idsMedicos        = array_map(function ($m) { return (int)$m['medico_id']; }, $medicos);
     $horariosPorMedico = MedicoModel::horariosPorMedico($idsMedicos);
     $ocupados          = CitaModel::horariosOcupados();
+    // Fechas en que cada médico está AUSENTE (ausencia aprobada): el calendario las deshabilita.
+    $ausenciasPorMedico = SolicitudHorarioModel::ausenciasPorMedico(
+        $idsMedicos, date('Y-m-d'), date('Y-m-d', strtotime('+' . CitaModel::DIAS_MAX_ANTICIPACION . ' days')));
 
     $medicosData = [];
     foreach ($medicos as $m) {
@@ -85,6 +90,7 @@ class PacienteController {
             'id'       => $mid,
             'nombre'   => 'Dr(a). ' . $m['nombre'] . ' ' . $m['apellido'],
             'horarios' => $horariosPorMedico[$mid] ?? [],
+            'ausencias' => $ausenciasPorMedico[$mid] ?? [],
         ];
     }
     require_once __DIR__ . '/../views/paciente/solicitar-cita.php';

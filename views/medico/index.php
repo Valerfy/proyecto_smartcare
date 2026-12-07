@@ -99,6 +99,14 @@
                     </div>
                 </div>
                 <div class="card-body p-3">
+                    <?php if (!empty($ausente_hoy)): ?>
+                        <div class="alert alert-danger py-2 small mb-3"><i class="bi bi-calendar-x me-1"></i>
+                            <strong>AUSENTE hoy:</strong> tu horario está INACTIVO por una ausencia aprobada.
+                        </div>
+                    <?php endif; ?>
+                    <div class="small text-muted mb-2">
+                        <span class="badge bg-danger">AUSENTE</span> día con ausencia aprobada (horario inactivo; las citas se conservan para reasignar).
+                    </div>
                     <?php
                         $primer_dia    = mktime(0,0,0,$cal_mes,1,$cal_anio);
                         $dias_en_mes   = (int)date('t', $primer_dia);
@@ -141,7 +149,7 @@
                                 echo "<div class='fw-bold " . ($es_hoy ? 'text-white' : 'text-dark') . " mb-1'>" . $dia . "</div>";
                                 
                                 if ($es_ausencia) {
-                                    echo "<span class='badge bg-danger w-100 mb-1' style='font-size:0.65rem;'>Ausencia</span>";
+                                    echo "<span class='badge bg-danger w-100 mb-1' style='font-size:0.65rem;'>AUSENTE</span>";
                                     }
                                     
                                     if ($tiene) {

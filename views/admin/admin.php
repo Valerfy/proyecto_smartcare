@@ -182,8 +182,13 @@ function tabUsuarios(array $usuarios, ?string $rol, string $id, bool $activo = f
                         <td>
                             <a href="index.php?controller=admin&action=index&editar=<?= $u['id'] ?>"
                                class="btn btn-sm btn-primary me-1">Editar</a>
-                            <a href="index.php?controller=admin&action=index&toggle=<?= $u['id'] ?>"
-                               class="btn btn-sm btn-warning">Estado</a>
+                            <?php if ((int)$u['id'] !== (int)$_SESSION['usuario_id']): ?>
+                            <form method="post" action="index.php?controller=admin&action=index" class="d-inline"
+                                  onsubmit="return confirm('¿Cambiar el estado (activo/inactivo) de esta cuenta?');">
+                                <input type="hidden" name="toggle" value="<?= (int)$u['id'] ?>">
+                                <button type="submit" class="btn btn-sm btn-warning">Estado</button>
+                            </form>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

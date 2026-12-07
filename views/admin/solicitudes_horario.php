@@ -83,23 +83,41 @@ $h = function ($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UT
                                             };
                                             ?>
                                             <span class="badge bg-<?= $badge ?>"><?= $h($s['estado']) ?></span>
+                                            <?php if (!empty($s['respuesta'])): ?><small class="d-block text-muted"><?= $h($s['respuesta']) ?></small><?php endif; ?>
                                         </td>
                                         <td>
                                             <?php if (!empty($s['afectadas'])): ?>
                                                 <span class="badge bg-info"><?= count($s['afectadas']) ?> cita(s)</span>
+                                                <?php if ($s['estado'] === 'aprobada'): ?>
+                                                    <small class="d-block text-muted">conservadas, pendientes de reasignar</small>
+                                                <?php endif; ?>
+                                                <details class="small mt-1"><summary>Ver</summary>
+                                                    <?php foreach ($s['afectadas'] as $c): ?>
+                                                        <div><?= $h(date('d/m/Y', strtotime($c['fecha']))) ?> <?= $h(substr($c['hora'], 0, 5)) ?></div>
+                                                    <?php endforeach; ?>
+                                                </details>
                                             <?php else: ?>
                                                 —
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-end pe-3">
                                             <?php if ($s['estado'] === 'pendiente'): ?>
-                                                <form method="POST" action="index.php?controller=admin&action=resolverSolicitud" class="d-inline">
+                                                <form method="POST" action="index.php?controller=admin&action=resolverSolicitud" class="d-inline-flex flex-column gap-1 align-items-end">
                                                     <input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
-                                                    <input type="hidden" name="respuesta" value="">
-                                                    <button name="decision" value="aprobar" class="btn btn-sm btn-success">Aprobar</button>
-                                                    <button name="decision" value="rechazar" class="btn btn-sm btn-outline-danger"
-                                                            onclick="return confirm('¿Rechazar esta solicitud?')">Rechazar</button>
+                                                    <input type="text" name="respuesta" class="form-control form-control-sm" maxlength="255"
+                                                           placeholder="Motivo (obligatorio al rechazar)" style="min-width:210px">
+                                                    <span>
+                                                        <button name="decision" value="aprobar" class="btn btn-sm btn-success"
+                                                                onclick="return confirm('¿Aprobar? El horario del médico quedará INACTIVO en esas fechas.')">Aprobar</button>
+                                                        <button name="decision" value="rechazar" class="btn btn-sm btn-outline-danger"
+                                                                onclick="var f=this.form.respuesta; if(f.value.trim().length<5){alert('Escribe el motivo del rechazo (mínimo 5 caracteres).'); f.focus(); return false;} return confirm('¿Rechazar esta solicitud?')">Rechazar</button>
+                                                    </span>
                                                 </form>
+                                            <?php elseif ($s['estado'] === 'aprobada' && $s['tipo'] === 'ausencia'): ?>
+                                                <a class="btn btn-sm btn-primary"
+                                                   href="index.php?controller=admin&action=reasignar&ausencia=<?= (int)$s['id'] ?>">
+                                                    <i class="bi bi-arrow-left-right"></i> Reasignar citas
+                                                </a>
                                             <?php else: ?>
                                                 —
                                             <?php endif; ?>

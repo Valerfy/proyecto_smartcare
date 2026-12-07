@@ -1,0 +1,149 @@
+/* =====================================================================
+   Panel médico · Mis horarios / Citas por aceptar
+   Botones de acción, ventanas de formulario y tarjetas de citas.
+   ===================================================================== */
+
+/* ---- Página «Mis horarios y ausencias» ---- */
+.hz-wrap{max-width:1240px;margin:0 auto}
+
+.hz-hero{display:grid;grid-template-columns:1fr auto;gap:28px;align-items:center;padding:28px 32px;margin-bottom:22px;
+  border-radius:22px;color:#fff;position:relative;overflow:hidden;
+  background:radial-gradient(900px 300px at 85% -20%,rgba(125,224,196,.35),transparent 60%),linear-gradient(120deg,#102848,#004840 55%,#0b6b57);
+  box-shadow:0 22px 40px -26px rgba(16,40,72,.7)}
+.hz-hero::after{content:"";position:absolute;right:-60px;bottom:-90px;width:260px;height:260px;border-radius:50%;
+  border:38px solid rgba(255,255,255,.05);pointer-events:none}
+.hz-hero h2{color:#fff!important;font-size:1.65rem;margin:12px 0 6px}
+.hz-hero p{color:rgba(255,255,255,.82);max-width:620px;margin-bottom:16px;font-size:.95rem}
+.hz-hero p strong{color:#fff}
+.hz-hero .hz-nota{font-size:.82rem;margin:14px 0 0;color:rgba(255,255,255,.7)}
+.hz-estado{display:inline-flex;align-items:center;gap:8px;font-size:.78rem;font-weight:600;padding:5px 12px;border-radius:99px;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22)}
+.hz-estado.activo i{color:#5eead4;font-size:.55rem}
+.hz-estado.ausente{background:#fff1d6;color:#7a4700;border-color:#fcd9a0}
+.hz-cta{display:inline-flex;align-items:center;gap:9px;border:0;border-radius:14px;padding:12px 20px;font-weight:700;font-size:.95rem;
+  background:#f59e0b;color:#3b2300;box-shadow:0 12px 22px -12px rgba(245,158,11,.9);transition:transform .15s,box-shadow .15s}
+.hz-cta:hover{transform:translateY(-2px);background:#fbb02e}
+.hz-cta:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.hz-cta.secundario{background:rgba(255,255,255,.14);color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.35)}
+.hz-datos{display:flex;gap:12px}
+.hz-dato{min-width:104px;text-align:center;padding:14px 12px;border-radius:16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)}
+.hz-dato b{display:block;font-size:2rem;line-height:1;font-weight:800}
+.hz-dato span{display:block;margin-top:6px;font-size:.74rem;color:rgba(255,255,255,.75)}
+.hz-dato.resalta{background:#f59e0b;color:#3b2300;border-color:#f59e0b}
+.hz-dato.resalta span{color:#5c3600}
+
+.hz-seccion{background:#fff;border-radius:20px;padding:22px 24px;margin-bottom:22px;box-shadow:0 14px 30px -24px rgba(16,40,72,.55);border:1px solid #eef2f6}
+.row>[class*=col-] .hz-seccion{margin-bottom:0}
+.hz-titulo{display:flex;align-items:center;gap:10px;font-size:1.02rem;font-weight:700;color:var(--navy,#102848);margin:0 0 16px}
+.hz-titulo i{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#e3f2ee;color:#0b6b57;font-size:1rem}
+.hz-pie{font-size:.8rem;color:var(--mut,#64748b);margin:14px 0 0}
+
+/* Semana */
+.hz-semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.hz-dia{border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;background:#fff}
+.hz-dia-cab{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;font-weight:700;font-size:.85rem;
+  background:#f3f8f6;color:#0b6b57;letter-spacing:.03em}
+.hz-dia-cab em{font-style:normal;font-size:.65rem;text-transform:uppercase;background:#0b6b57;color:#fff;padding:2px 7px;border-radius:99px}
+.hz-dia.hoy{border-color:#0b6b57;box-shadow:0 0 0 3px rgba(11,107,87,.14)}
+.hz-dia.hoy .hz-dia-cab{background:#0b6b57;color:#fff}
+.hz-dia.hoy .hz-dia-cab em{background:#fff;color:#0b6b57}
+.hz-dia.libre .hz-dia-cab{background:#f6f7f9;color:#94a3b8}
+.hz-turno{display:flex;align-items:center;gap:8px;margin:8px;padding:8px 10px;border-radius:11px;font-size:.8rem;font-weight:600;line-height:1.2}
+.hz-turno i{font-size:1rem;flex:none}
+.hz-turno.manana{background:#e8f6f1;color:#0a5c4b}
+.hz-turno.tarde{background:#e7eefb;color:#1d3f7a}
+.hz-turno.vacio{background:#f6f7f9;color:#a3aebd;font-weight:500}
+
+/* Listas de tarjetas */
+.hz-lista{display:flex;flex-direction:column;gap:12px}
+.hz-chip{display:inline-block;font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.hz-chip.gris{background:#eef2f6;color:#475569}
+.hz-chip.rojo{background:#dc2626;color:#fff}
+.hz-chip.rojo.suave{background:#fee2e2;color:#b91c1c}
+.hz-vacio{text-align:center;padding:30px 10px;color:var(--mut,#64748b)}
+.hz-vacio i{font-size:2.2rem;color:#94a3b8}
+.hz-vacio p{margin:8px 0 0}
+
+/* Ausencia */
+.hz-aus{display:flex;gap:16px;padding:14px;border:1px solid #e2e8f0;border-radius:16px;background:#fff}
+.hz-aus.en-curso{border-color:#fca5a5;background:#fff8f8}
+.hz-aus-fecha{flex:none;width:58px;height:62px;border-radius:14px;background:#fff1d6;color:#7a4700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.hz-aus-fecha b{font-size:1.5rem;font-weight:800}
+.hz-aus-fecha span{font-size:.72rem;text-transform:uppercase;font-weight:700;margin-top:3px}
+.hz-aus-cuerpo{flex:1;min-width:0}
+.hz-aus-linea{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.hz-aus-sub{font-size:.82rem;color:var(--mut,#64748b);margin:6px 0 8px}
+.hz-barra{height:8px;background:#e5eaf0;border-radius:99px;overflow:hidden}
+.hz-barra i{display:block;height:100%;background:linear-gradient(90deg,#2a9d82,#16a34a);border-radius:99px}
+.hz-leyenda{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:4px;font-size:.8rem}
+.hz-leyenda i.ok{color:#16a34a}.hz-leyenda i.espera{color:#d97706}.hz-leyenda i.pend{color:#94a3b8}
+
+/* Solicitud */
+.hz-sol{display:flex;gap:14px;padding:14px;border:1px solid #e2e8f0;border-left-width:5px;border-radius:16px;background:#fff}
+.hz-sol-icono{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:1.15rem}
+.hz-sol-cuerpo{flex:1;min-width:0}
+.hz-sol-cab{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.hz-sol-fechas{font-size:.85rem;margin-top:3px}
+.hz-sol-fechas .sep{color:#94a3b8;margin:0 2px}
+.hz-sol-espera{font-size:.8rem;color:#92600a;margin-top:6px}
+.hz-respuesta{display:flex;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#f3f6fa;font-size:.82rem}
+.hz-respuesta i{color:#64748b;margin-top:2px}
+.hz-sol-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;color:var(--mut,#64748b)}
+.est-pendiente{border-left-color:#f59e0b}.est-pendiente .hz-sol-icono{background:#fff1d6;color:#b45309}.est-pendiente .hz-chip.est{background:#fff1d6;color:#92600a}
+.est-aprobada{border-left-color:#16a34a}.est-aprobada .hz-sol-icono{background:#dcfce7;color:#15803d}.est-aprobada .hz-chip.est{background:#dcfce7;color:#15803d}
+.est-rechazada{border-left-color:#dc2626}.est-rechazada .hz-sol-icono{background:#fee2e2;color:#b91c1c}.est-rechazada .hz-chip.est{background:#fee2e2;color:#b91c1c}
+.est-cancelada{border-left-color:#94a3b8}.est-cancelada .hz-sol-icono{background:#eef2f6;color:#64748b}.est-cancelada .hz-chip.est{background:#eef2f6;color:#475569}
+
+@media (max-width:1100px){
+  .hz-hero{grid-template-columns:1fr}
+  .hz-semana{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .hz-hero{padding:22px 18px}
+  .hz-datos{gap:8px}.hz-dato{min-width:0;flex:1}
+  .hz-semana{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hz-seccion{padding:18px 14px}
+}
+
+/* ---- Cabeceras de las ventanas (modales) ---- */
+.modal-ausencia{background:#fff1d6;border-bottom:1px solid #fcd9a0}
+.modal-ausencia .modal-title{color:#7a4700!important;font-weight:700}
+.modal-cambio{background:linear-gradient(135deg,#0b6b57,#004840)}
+.modal-cambio .modal-title{color:#fff!important;font-weight:700}
+.modal-content{border:0;border-radius:18px;overflow:hidden}
+.modal-header .modal-title{font-size:1.05rem}
+
+.aviso-solicitud{display:flex;gap:10px;align-items:flex-start;background:#eef6f4;border:1px solid #cfe6df;
+  border-radius:12px;padding:10px 12px;font-size:.84rem;color:#1f4f44}
+.aviso-solicitud i{color:#0b6b57;font-size:1.1rem;margin-top:1px}
+.modal-footer .btn-warning{color:#3b2300!important;background:#f59e0b!important;border:0}
+.modal-footer .btn-warning:hover{background:#d98a06!important}
+
+/* ---- Pasos «cómo funciona» (citas por aceptar) ---- */
+.pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.paso{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--line,#e2e8f0);border-radius:14px;padding:12px 14px}
+.paso .paso-num{flex:none;width:28px;height:28px;border-radius:50%;background:#0b6b57;color:#fff;display:grid;place-items:center;font-weight:700;font-size:.85rem;line-height:1}
+.paso strong{display:block;font-size:.9rem}
+.paso div span{display:block;font-size:.8rem;color:var(--mut,#64748b);line-height:1.3}
+@media (max-width:768px){.pasos{grid-template-columns:1fr}}
+
+/* ---- Tarjeta de cita por aceptar ---- */
+.cita-card{background:#fff;border:1px solid var(--line,#e2e8f0);border-radius:18px;overflow:hidden;height:100%;
+  display:flex;flex-direction:column;box-shadow:0 10px 26px -20px rgba(16,40,72,.5)}
+.cita-card.urgente{border-color:#f5b4b4}
+.cita-cabecera{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:#f3f8f6;border-bottom:1px solid var(--line,#e2e8f0)}
+.cita-cuando{display:flex;flex-direction:column;line-height:1.15}
+.cita-cuando .dia{font-size:.78rem;color:var(--mut,#64748b);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.cita-cuando .fecha{font-size:1.15rem;font-weight:700;color:var(--navy,#102848)}
+.cita-hora{background:#0b6b57;color:#fff;font-weight:700;border-radius:12px;padding:6px 12px;font-size:1.05rem;white-space:nowrap}
+.cita-cuerpo{padding:14px 16px;flex:1}
+.cita-dato{display:flex;gap:10px;align-items:flex-start;font-size:.9rem;margin-bottom:8px}
+.cita-dato i{color:#0b6b57;margin-top:2px}
+.cita-dato small{display:block;color:var(--mut,#64748b);font-size:.75rem}
+.cita-pie{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line,#e2e8f0);background:#fff}
+.cita-pie .btn{flex:1;font-weight:600}
+.cita-pie .btn-success{background:#0b6b57!important;border:0}
+
+/* ---- Estado vacío ---- */
+.sin-citas{text-align:center;padding:42px 16px;color:var(--mut,#64748b)}
+.sin-citas i{font-size:2.6rem;color:#16a34a}

@@ -281,9 +281,11 @@ function generarCalendario() {
         const fueraDeRango = fechaCelda > fechaLimite;
         const doc = doctorActual();
         const atiende = doc && (doc.horarios[diaBD(fechaCelda)] || []).length > 0;
+        const ausente = doc && (doc.ausencias || []).includes(fechaStr);   // ausencia aprobada: no se reserva
 
-        if (esFinDeSemana || esPasado || fueraDeRango || !atiende) {
+        if (esFinDeSemana || esPasado || fueraDeRango || !atiende || ausente) {
             day.classList.add('disabled');
+            if (ausente) day.title = 'El médico no atiende en esta fecha (ausente)';
         } else {
             day.onclick = () => {
                 document.querySelectorAll('.calendar-day').forEach(d => d.classList.remove('selected'));
@@ -325,6 +327,11 @@ function mostrarHorarios() {
     const horaActual = String(ahora.getHours()).padStart(2, '0') + ':' + String(ahora.getMinutes()).padStart(2, '0');
     seleccion.hora = null;
     document.getElementById('btn-agendar').disabled = true;
+
+    if ((doctorData.ausencias || []).includes(seleccion.fecha)) {
+        container.innerHTML = '<span class="text-muted">El médico no atiende en esta fecha.</span>';
+        return;
+    }
 
     const libres = (doctorData.horarios[diaBD(fechaSel)] || []).filter(hora =>
         !tomados.includes(seleccion.fecha + ' ' + hora) && !(esHoy && hora <= horaActual)

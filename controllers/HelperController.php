@@ -58,25 +58,44 @@ require_once __DIR__ . '/../views/helper/helper.php';
             exit();
         }
         $ok = CitaModel::editarCita($cita_id, $medico_id, $fecha, $hora, $motivo);
-        if ($ok === 'ocupado') {
-            header("Location: index.php?controller=helper&action=index&editar={$cita_id}&error=ocupado");
+        if ($ok !== 'ok') {
+            $codigos = ['ocupado' => 'ocupado', 'ausente' => 'ausente', 'cerrada' => 'cerrada',
+                        'medico_inactivo' => 'medico_inactivo', 'fuera_horario' => 'fuera_horario'];
+            header("Location: index.php?controller=helper&action=index&editar={$cita_id}&error=" . ($codigos[$ok] ?? 'no_guardado'));
         } else {
             header("Location: index.php?controller=helper&action=index&tab=agenda&fecha_filtro={$fecha}&msg=actualizado");
         }
         exit();
     }
 
+    /**
+     * Transiciones permitidas para recepción. «completada» NO está aquí: solo la fija el médico al guardar el
+     * diagnóstico (así nunca hay citas «completadas» sin registro clínico). Cancelada y completada son estados finales.
+     */
+    private const TRANSICIONES_RECEPCION = [
+        'pendiente'  => ['confirmada', 'cancelada'],
+        'confirmada' => ['pendiente', 'cancelada'],
+    ];
+
     public static function cambiarEstado() {
         self::requireAuth('recepcionista');
-        $id      = (int)($_GET['id']    ?? 0);
-        $estado  = trim($_GET['estado'] ?? '');
-        $validos = ['pendiente', 'confirmada', 'completada', 'cancelada'];
-        if ($id && in_array($estado, $validos)) {
-            CitaModel::cambiarEstado($id, $estado);
-            if (in_array($estado, ['confirmada', 'cancelada'], true)) {
-                $c = CitaModel::findById($id);
-                if ($c && !empty($c['paciente_id'])) {
-                    $cuando = date('d/m/Y', strtotime($c['fecha'])) . ' a las ' . substr($c['hora'], 0, 5);
+        $id     = (int)($_GET['id']    ?? 0);
+        $estado = trim((string)($_GET['estado'] ?? ''));
+        $fecha  = (string)($_GET['fecha'] ?? '');
+        $dt     = DateTime::createFromFormat('Y-m-d', $fecha);
+        if (!$dt || $dt->format('Y-m-d') !== $fecha) $fecha = date('Y-m-d');
+        $error  = '';
+
+        $c = $id > 0 ? CitaModel::findById($id) : null;
+        if (!$c) {
+            $error = '&error=cita_inexistente';
+        } elseif (!in_array($estado, self::TRANSICIONES_RECEPCION[$c['estado']] ?? [], true)) {
+            error_log("[SmartCare] Transición de cita rechazada: #$id {$c['estado']} -> $estado");
+            $error = '&error=transicion';
+        } elseif (CitaModel::cambiarEstado($id, $estado)) {
+            if (!empty($c['paciente_id'])) {
+                $cuando = date('d/m/Y', strtotime($c['fecha'])) . ' a las ' . substr($c['hora'], 0, 5);
+                if ($estado === 'confirmada' || $estado === 'cancelada') {
                     UsuarioModel::crearNotificacion(
                         $c['paciente_id'],
                         $estado === 'confirmada' ? 'Cita confirmada' : 'Cita cancelada',
@@ -86,9 +105,10 @@ require_once __DIR__ . '/../views/helper/helper.php';
                     );
                 }
             }
+        } else {
+            $error = '&error=no_guardado';
         }
-        $fecha = $_GET['fecha'] ?? date('Y-m-d');
-        header("Location: index.php?controller=helper&action=index&tab=agenda&fecha_filtro={$fecha}");
+        header("Location: index.php?controller=helper&action=index&tab=agenda&fecha_filtro={$fecha}{$error}");
         exit();
     }
 
@@ -111,10 +131,23 @@ require_once __DIR__ . '/../views/helper/helper.php';
     require_once __DIR__ . '/../views/helper/ficha.php';
 }
     // Clave para firmar el enlace del QR (cámbiala por una frase tuya).
+    // Producción: define la variable de entorno SMARTCARE_FICHA_KEY (o crea config/ficha_clave.php que haga `return 'frase';`).
+    // Sin ninguna de las dos se usa la clave por defecto (compatible con los QR ya impresos), pero ES PÚBLICA en el código.
     private const CLAVE_FICHA = 'smartcare-cns-ficha-cambia-esta-frase';
 
+    private static function claveFicha(): string {
+        $env = getenv('SMARTCARE_FICHA_KEY');
+        if (is_string($env) && $env !== '') return $env;
+        $archivo = __DIR__ . '/../config/ficha_clave.php';
+        if (is_file($archivo)) {
+            $k = include $archivo;
+            if (is_string($k) && $k !== '') return $k;
+        }
+        return self::CLAVE_FICHA;
+    }
+
     private static function tokenFicha(int $id): string {
-        return substr(hash_hmac('sha256', 'ficha:' . $id, self::CLAVE_FICHA), 0, 16);
+        return substr(hash_hmac('sha256', 'ficha:' . $id, self::claveFicha()), 0, 16);
     }
 
     // Lo abre el QR de la ficha: muestra la ficha a quien la escanee (sin iniciar sesión).
@@ -192,7 +225,7 @@ public static function buscarFicha() {          // lo llama el escáner
                     trim($_POST['ap_materno_nuevo'] ?? ''),
                     $ci ?: ('TEMP' . time()),
                     '00000000', $correo,
-                    password_hash('smartcare', PASSWORD_DEFAULT),
+                    bin2hex(random_bytes(16)),   // clave aleatoria: la cuenta temporal no tiene una contraseña conocida
                     '2000-01-01', 'No especificada', '0', 'No especificada', null
                 );
             } catch (PDOException $e) {

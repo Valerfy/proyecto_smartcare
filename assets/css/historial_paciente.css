@@ -1,0 +1,33 @@
+/* FASE 3-A · Ventana flotante «Historial del paciente» (usa las variables de tema_cns.css) */
+#modalHistorialPaciente .modal-content{max-height:min(86vh,720px)}
+#modalHistorialPaciente .modal-header{padding:.9rem 1.1rem}
+#modalHistorialPaciente .modal-title{color:var(--navy);font-weight:700;font-size:1.05rem}
+#modalHistorialPaciente .min-w-0{min-width:0}
+#modalHistorialPaciente .hp-body{min-height:200px;overscroll-behavior:contain;padding:1rem 1.1rem}
+#modalHistorialPaciente .hp-tabs{border-bottom:1px solid var(--line);background:#fff}
+.hp-pills{gap:.25rem;scrollbar-width:thin}
+.hp-pills .nav-link{white-space:nowrap;font-size:.82rem;font-weight:600;padding:.35rem .75rem;border-radius:999px;color:var(--mut)}
+.hp-pills .nav-link.active{background:var(--a1);color:#fff}
+.hp-pills .nav-link.active .badge{background:rgba(255,255,255,.25)!important;color:#fff!important}
+
+.hp-estado{text-align:center;padding:2.5rem 1rem}
+.hp-vacio{text-align:center;color:var(--mut);padding:2.2rem 1rem}
+.hp-vacio .bi{display:block;font-size:2rem;margin-bottom:.4rem;opacity:.7}
+
+.hp-seccion{margin-bottom:1.1rem}
+.hp-seccion-t{color:var(--navy);font-weight:700;font-size:.9rem;margin-bottom:.6rem;display:flex;align-items:center}
+.hp-seccion-t .bi{color:var(--a1)}
+.hp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.5rem .9rem}
+.hp-dato{display:flex;flex-direction:column;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:.45rem .7rem}
+.hp-dato-l{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);font-weight:600}
+.hp-dato-v{font-weight:600;word-break:break-word}
+
+.hp-lista{display:flex;flex-direction:column;gap:.65rem}
+.hp-item{border:1px solid var(--line);border-radius:14px;padding:.75rem .9rem;background:#fff}
+.hp-texto{white-space:pre-wrap;word-break:break-word}
+.hp-seg{margin-top:.6rem;padding-top:.5rem;border-top:1px dashed var(--line)}
+
+@media (max-width:575.98px){
+  #modalHistorialPaciente .modal-content{max-height:none}
+  .btn-hist-paciente{white-space:nowrap}
+}

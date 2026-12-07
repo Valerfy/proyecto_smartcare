@@ -21,6 +21,21 @@ spl_autoload_register(function ($class) {
     }
 });
 
+// Si un administrador desactiva una cuenta, su sesión abierta deja de funcionar en la siguiente petición.
+if (isset($_SESSION['usuario_id'])) {
+    try {
+        $stEstado = conexion::conectar()->prepare('SELECT estado FROM usuario WHERE id = :id');
+        $stEstado->execute([':id' => (int)$_SESSION['usuario_id']]);
+        $estadoActual = $stEstado->fetchColumn();
+        if ($estadoActual === false || (int)$estadoActual === 0) {
+            $_SESSION = [];
+            session_regenerate_id(true);
+        }
+    } catch (Throwable $e) {
+        error_log('[SmartCare] No se pudo verificar el estado de la sesión: ' . $e->getMessage());
+    }
+}
+
 $controller = $_GET['controller'] ?? 'auth';
 $action     = $_GET['action']     ?? 'index';
 
